@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Haptics from 'expo-haptics'
-import { useMemo, useRef, useState } from 'react'
-import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native'
+
+import { useReduceMotion } from './motion'
 
 import { C, CONFIDENCE_LABEL, FONT } from './theme'
 
@@ -31,7 +33,9 @@ export function LiftDial({
   disabled,
   onCommit,
   symbol,
+  hint,
 }: {
+  hint?: boolean
   drag: Animated.Value
   mode?: 'forecast' | 'sign'
   disabled?: boolean
@@ -47,6 +51,20 @@ export function LiftDial({
   const disabledRef = useRef(disabled)
   disabledRef.current = disabled
 
+  const reduce = useReduceMotion()
+  // Teach the gesture once: the disc nudges up, then down.
+  useEffect(() => {
+    if (!hint || reduce) return
+    const nudge = Animated.sequence([
+      Animated.delay(900),
+      Animated.timing(drag, { duration: 380, easing: Easing.out(Easing.quad), toValue: -26, useNativeDriver: false }),
+      Animated.timing(drag, { duration: 420, easing: Easing.inOut(Easing.quad), toValue: 20, useNativeDriver: false }),
+      Animated.spring(drag, { friction: 5, tension: 90, toValue: 0, useNativeDriver: false }),
+    ])
+    nudge.start()
+    return () => nudge.stop()
+  }, [hint, reduce, drag])
+
   const responder = useMemo(() => {
     const clamp = (dy: number) => Math.max(mode === 'sign' ? -DIAL_MAX : -DIAL_MAX, Math.min(mode === 'sign' ? 0 : DIAL_MAX, dy))
     const reset = () => {
@@ -57,7 +75,10 @@ export function LiftDial({
     }
     return PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => !disabledRef.current && Math.abs(g.dy) > 4,
-      onPanResponderGrant: () => void Haptics.selectionAsync().catch(() => undefined),
+      onPanResponderGrant: () => {
+        drag.stopAnimation()
+        void Haptics.selectionAsync().catch(() => undefined)
+      },
       onPanResponderMove: (_, g) => {
         const dy = clamp(g.dy)
         drag.setValue(dy)

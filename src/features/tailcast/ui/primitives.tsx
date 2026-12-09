@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Animated, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import { Animated, Easing, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 
+import { DrawPath, useReduceMotion } from './motion'
 import { C, FONT, KIND_LABEL, splitPrice } from './theme'
 
 type Opacity = Animated.Value | Animated.AnimatedInterpolation<number> | number
@@ -14,7 +15,33 @@ export function Screen({ children }: { children: ReactNode }) {
  * Light pooling up from the bottom edge.
  * `up` and `down` (0..1) brighten the turquoise or violet layer while the player drags.
  */
-export function EdgeGlow({ up = 0, down = 0, base = 1, height = 560 }: { up?: Opacity; down?: Opacity; base?: number; height?: number }) {
+export function EdgeGlow({
+  up = 0,
+  down = 0,
+  base = 1,
+  height = 560,
+  surge,
+}: {
+  up?: Opacity
+  down?: Opacity
+  base?: number
+  height?: number
+  surge?: Animated.Value
+}) {
+  'use no memo'
+  const reduce = useReduceMotion()
+  const [breath] = useState(() => new Animated.Value(1))
+  useEffect(() => {
+    if (reduce) return
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(breath, { duration: 2600, easing: Easing.inOut(Easing.sin), toValue: 0.72, useNativeDriver: true }),
+        Animated.timing(breath, { duration: 2600, easing: Easing.inOut(Easing.sin), toValue: 1, useNativeDriver: true }),
+      ]),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [breath, reduce])
   // cx/rx are fractions of the width; the light source sits just below the bottom edge.
   const layer = (id: string, color: string, cx: number, rx: number, opacity: Opacity) => (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
@@ -31,13 +58,21 @@ export function EdgeGlow({ up = 0, down = 0, base = 1, height = 560 }: { up?: Op
     </Animated.View>
   )
   return (
-    <View pointerEvents="none" style={[s.glow, { height }]}>
+    <>
+      {surge ? (
+        <Animated.View pointerEvents="none" style={[s.glow, { height: '100%', opacity: surge }]}>
+          {layer('gSurgeA', C.up, 0.5, 1.1, 1)}
+          {layer('gSurgeB', C.blue, 0.2, 0.9, 0.8)}
+        </Animated.View>
+      ) : null}
+    <Animated.View pointerEvents="none" style={[s.glow, { height, opacity: breath }]}>
       {layer('gBlue', C.blue, 0.15, 0.6, base * 0.8)}
       {layer('gViolet', C.down, 0.88, 0.5, base * 0.55)}
       {layer('gTeal', C.up, 0.5, 0.38, base * 0.35)}
       {layer('gUp', C.up, 0.5, 0.85, up)}
       {layer('gDown', C.down, 0.5, 0.85, down)}
-    </View>
+    </Animated.View>
+    </>
   )
 }
 
@@ -149,7 +184,7 @@ export function Sparkline({ data, width, height, color = C.text }: { data: numbe
         </LinearGradient>
       </Defs>
       <Path d={area} fill="url(#spark)" />
-      <Path d={line} fill="none" stroke={color} strokeLinejoin="round" strokeOpacity={0.85} strokeWidth={1.5} />
+      <DrawPath d={line} fill="none" length={width * 3} stroke={color} strokeLinejoin="round" strokeOpacity={0.85} strokeWidth={1.5} />
     </Svg>
   )
 }

@@ -2,6 +2,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Enter, useCountUp } from './ui/motion'
 import { ASSET_SYMBOL } from './ui/symbols'
 import { explorerTx, type Forecast } from './data-access/api'
 import { usePlayer } from './data-access/use-tailcast'
@@ -27,12 +28,24 @@ export function ResultsScreen() {
         ) : history.length === 0 && !player.isLoading ? (
           <Body>No forecasts yet. Your first round is on the Play tab.</Body>
         ) : null}
-        {history.map((f) => (
-          <ForecastResult forecast={f} key={f.signature} now={now} />
+        {history.map((f, i) => (
+          <Enter delay={i < 6 ? i * 80 : 0} key={f.signature}>
+            <ForecastResult forecast={f} now={now} />
+          </Enter>
         ))}
         <Attribution />
       </ScrollView>
     </Screen>
+  )
+}
+
+function CountedPoints({ value }: { value: number }) {
+  const v = useCountUp(value)
+  return (
+    <>
+      {v >= 0 ? '+' : ''}
+      {v} pts
+    </>
   )
 }
 
@@ -44,8 +57,7 @@ function ForecastResult({ forecast: f, now }: { forecast: Forecast; now: number 
         <Label>Round of {date}</Label>
         {f.status === 'resolved' ? (
           <Text style={{ color: (f.points ?? 0) >= 0 ? C.up : C.down, fontFamily: FONT.displayHeavy, fontSize: 24 }}>
-            {(f.points ?? 0) >= 0 ? '+' : ''}
-            {f.points} pts
+            <CountedPoints value={f.points ?? 0} />
           </Text>
         ) : f.status === 'pending' ? (
           <Text style={{ color: C.gold, fontWeight: '800' }}>results in {formatCountdown(f.resolveAt + 3600_000 - now)}</Text>

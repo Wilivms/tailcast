@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
-import { useMemo, useState } from 'react'
-import { ActivityIndicator, Animated, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { ActivityIndicator, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { explorerTx, type Pick, type Round, type RoundAsset } from './data-access/api'
 import { useCommitForecast, usePlayer, useRound } from './data-access/use-tailcast'
 import { DIAL_MAX, LiftDial } from './ui/lift-dial'
+import { EASE_OUT, Enter, Pop, useReduceMotion } from './ui/motion'
 import { AssetLogo, Attribution, Body, Button, ConnectButton, EdgeGlow, KindChip, Price, Screen, Sparkline, useNow } from './ui/primitives'
 import { C, FONT, formatCountdown, formatPct } from './ui/theme'
 
@@ -19,6 +20,7 @@ export function PlayScreen() {
   const round = useRound()
   const player = usePlayer(wallet.account?.address)
   const [drag] = useState(() => new Animated.Value(0))
+  const [surge] = useState(() => new Animated.Value(0))
   const up = drag.interpolate({ extrapolate: 'clamp', inputRange: [-DIAL_MAX, 0], outputRange: [1, 0] })
   const down = drag.interpolate({ extrapolate: 'clamp', inputRange: [0, DIAL_MAX], outputRange: [0, 1] })
 
@@ -27,11 +29,11 @@ export function PlayScreen() {
   else if (round.isLoading || player.isLoading) body = <ActivityIndicator color={C.text} style={{ marginTop: 160 }} />
   else if (round.error) body = <ErrorState message={(round.error as Error).message} retry={() => void round.refetch()} />
   else if (round.data && player.data?.playedToday) body = <LockedIn round={round.data} />
-  else if (round.data) body = <Game drag={drag} round={round.data} />
+  else if (round.data) body = <Game drag={drag} round={round.data} surge={surge} />
 
   return (
     <Screen>
-      <EdgeGlow down={down} up={up} />
+      <EdgeGlow down={down} surge={surge} up={up} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, gap: 18, paddingBottom: 24, paddingHorizontal: 22, paddingTop: insets.top + 10 }}
         scrollEnabled={false}
@@ -64,17 +66,23 @@ function Intro({ connect }: { connect: () => Promise<unknown> }) {
   return (
     <View style={{ flex: 1, gap: 28, justifyContent: 'space-between' }}>
       <View style={{ gap: 14, marginTop: 40 }}>
-        <Text style={styles.hero}>Five markets.{'\n'}One day.{'\n'}How sure are you?</Text>
-        <Body>
+        {['Five markets.', 'One day.', 'How sure are you?'].map((line, i) => (
+          <Enter delay={120 + i * 140} distance={22} key={line}>
+            <Text style={styles.hero}>{line}</Text>
+          </Enter>
+        ))}
+        <Enter delay={620}>
+          <Body>
           Every day you get five assets from the long tail: Solana memecoins, DeFi and DePIN tokens, a tokenized stock or
           gold, and SKR. Lift for higher, pull for lower, and the further you go the surer you are. Tomorrow, your Brier
           score tells you how well calibrated you were.
-        </Body>
+          </Body>
+        </Enter>
       </View>
-      <View style={{ gap: 12, marginBottom: 12 }}>
+      <Enter delay={760} style={{ gap: 12, marginBottom: 12 }}>
         <ConnectButton connect={connect} label="Connect wallet to play" />
         <Text style={styles.footnote}>Forecasts are signed on Solana devnet. Tailcast pays the fee.</Text>
-      </View>
+      </Enter>
     </View>
   )
 }
@@ -88,9 +96,9 @@ function AssetRail({ assets, picks, index }: { assets: RoundAsset[]; picks: Pick
           <View key={a.id} style={[styles.railItem, i === index && styles.railItemOn]}>
             <AssetLogo dim={i !== index && !pick} image={a.image} size={34} symbol={a.symbol} />
             {pick ? (
-              <View style={[styles.badge, { backgroundColor: pick.up ? C.up : C.down }]}>
+              <Pop style={[styles.badge, { backgroundColor: pick.up ? C.up : C.down }]}>
                 <Ionicons color={C.onLight} name={pick.up ? 'arrow-up' : 'arrow-down'} size={10} />
-              </View>
+              </Pop>
             ) : null}
           </View>
         )
@@ -99,25 +107,26 @@ function AssetRail({ assets, picks, index }: { assets: RoundAsset[]; picks: Pick
   )
 }
 
-function PickList({ picks, bySymbol }: { picks: Pick[]; bySymbol: Record<string, RoundAsset> }) {
+function PickList({ picks, bySymbol, stagger = 0 }: { picks: Pick[]; bySymbol: Record<string, RoundAsset>; stagger?: number }) {
   return (
     <View style={{ alignSelf: 'stretch', gap: 12 }}>
-      {picks.map((p) => {
+      {picks.map((p, i) => {
         const a = bySymbol[p.id]
         return (
-          <View key={p.id} style={styles.pickRow}>
+          <Enter delay={stagger ? 180 + i * stagger : 0} distance={stagger ? 10 : 0} key={p.id} style={styles.pickRow}>
             <AssetLogo image={a?.image} size={30} symbol={a?.symbol ?? p.id} />
             <Text style={styles.pickSymbol}>{a?.symbol ?? p.id}</Text>
             <Ionicons color={p.up ? C.up : C.down} name={p.up ? 'arrow-up' : 'arrow-down'} size={15} />
             <Text style={styles.pickConf}>{p.confidence}%</Text>
-          </View>
+          </Enter>
         )
       })}
     </View>
   )
 }
 
-function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
+function Game({ round, drag, surge }: { round: Round; drag: Animated.Value; surge: Animated.Value }) {
+  'use no memo'
   const router = useRouter()
   const commit = useCommitForecast()
   const { width } = useWindowDimensions()
@@ -127,14 +136,45 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
   const asset = round.assets[index]
   const done = index >= round.assets.length
   const bySymbol = useMemo(() => Object.fromEntries(round.assets.map((a) => [a.id, a])), [round.assets])
+  const reduce = useReduceMotion()
+  const [move] = useState(() => new Animated.Value(0))
+  const [fade] = useState(() => new Animated.Value(1))
+
+  // A short flare of light each time a call is locked.
+  function flare(to = 0.55, hold = 0) {
+    if (reduce) return
+    Animated.sequence([
+      Animated.timing(surge, { duration: 140, easing: EASE_OUT, toValue: to, useNativeDriver: true }),
+      Animated.delay(hold),
+      Animated.timing(surge, { duration: 900, easing: Easing.out(Easing.quad), toValue: hold ? 0.25 : 0, useNativeDriver: true }),
+    ]).start()
+  }
+
+  // The card leaves in the direction of the call; the next one arrives from the other side.
+  function decide(up: boolean, confidence: number) {
+    flare(0.25 + (confidence - 50) / 100)
+    const id = asset!.id
+    if (reduce) return setPicks((p) => [...p, { confidence, id, up }])
+    Animated.parallel([
+      Animated.timing(move, { duration: 200, easing: Easing.in(Easing.quad), toValue: up ? -80 : 80, useNativeDriver: true }),
+      Animated.timing(fade, { duration: 180, toValue: 0, useNativeDriver: true }),
+    ]).start(() => {
+      setPicks((p) => [...p, { confidence, id, up }])
+      move.setValue(up ? 60 : -60)
+      Animated.parallel([
+        Animated.spring(move, { friction: 8, tension: 70, toValue: 0, useNativeDriver: true }),
+        Animated.timing(fade, { delay: 40, duration: 320, easing: EASE_OUT, toValue: 1, useNativeDriver: true }),
+      ]).start()
+    })
+  }
 
   if (commit.data) {
     return (
       <View style={styles.center}>
-        <View style={styles.check}>
-          <Ionicons color={C.onLight} name="checkmark" size={36} />
-        </View>
-        <Text style={styles.title}>Locked in</Text>
+        <SealedCheck />
+        <Enter delay={250}>
+          <Text style={styles.title}>Locked in</Text>
+        </Enter>
         <Body center>
           Your five calls are on Solana, signed by your wallet.
           {commit.data.notified ? ' We will ping you when the results land, in about 25 hours.' : ' Results land in about 25 hours.'}
@@ -158,7 +198,7 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
           <AssetRail assets={round.assets} index={index} picks={picks} />
           <Text style={styles.meta}>Round closes in {formatCountdown(round.closesAt - now)}</Text>
         </View>
-        <View key={asset.id} style={{ alignItems: 'center', gap: 6 }}>
+        <Animated.View style={{ alignItems: 'center', gap: 6, opacity: fade, transform: [{ translateY: move }] }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
             <AssetLogo image={asset.image} size={28} symbol={asset.symbol} />
             <Text style={styles.symbol}>{asset.symbol}</Text>
@@ -172,12 +212,8 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
           <View style={{ marginTop: 6 }}>
             <Sparkline data={spark} height={64} width={width - 44} />
           </View>
-        </View>
-        <LiftDial
-          drag={drag}
-          onCommit={(up, confidence) => setPicks((p) => [...p, { confidence, id: asset.id, up }])}
-          symbol={asset.symbol}
-        />
+        </Animated.View>
+        <LiftDial drag={drag} hint={index === 0} onCommit={decide} symbol={asset.symbol} />
       </View>
     )
   }
@@ -187,10 +223,10 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
 
   return (
     <View style={{ flex: 1, gap: 18 }}>
-      <View style={styles.sheet}>
+      <Enter distance={70} style={styles.sheet}>
         <View style={styles.grabber} />
         <Text style={styles.title}>Your forecast</Text>
-        <PickList bySymbol={bySymbol} picks={picks} />
+        <PickList bySymbol={bySymbol} picks={picks} stagger={70} />
         <View style={styles.range}>
           <Text style={styles.rangeText}>
             <Text style={{ color: C.text }}>+{best}</Text> if all right
@@ -199,7 +235,7 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
             <Text style={{ color: C.text }}>{worst}</Text> if all wrong
           </Text>
         </View>
-      </View>
+      </Enter>
       {commit.error ? <Text style={styles.error}>{(commit.error as Error).message}</Text> : null}
       {commit.isPending ? (
         <View style={[styles.center, { flex: 0, marginTop: 40 }]}>
@@ -210,12 +246,39 @@ function Game({ round, drag }: { round: Round; drag: Animated.Value }) {
         <LiftDial
           drag={drag}
           mode="sign"
-          onCommit={() => commit.mutate({ picks, sponsor: round.sponsor, symbols: picks.map((p) => bySymbol[p.id]?.symbol ?? p.id) })}
+          onCommit={() => {
+            flare(1, 300)
+            commit.mutate(
+              { picks, sponsor: round.sponsor, symbols: picks.map((p) => bySymbol[p.id]?.symbol ?? p.id) },
+              { onError: () => flare(0, 0) },
+            )
+          }}
         />
       )}
       <Pressable disabled={commit.isPending} onPress={() => setPicks([])}>
         <Text style={[styles.meta, { textAlign: 'center' }]}>Start over</Text>
       </Pressable>
+    </View>
+  )
+}
+
+/** The checkmark lands with a spring while a ring of light spreads out behind it. */
+function SealedCheck() {
+  'use no memo'
+  const reduce = useReduceMotion()
+  const [ring] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    if (reduce) return
+    Animated.loop(Animated.timing(ring, { duration: 1600, easing: Easing.out(Easing.quad), toValue: 1, useNativeDriver: true }), { iterations: 3 }).start()
+  }, [ring, reduce])
+  const scale = ring.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] })
+  const opacity = ring.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.6, 0] })
+  return (
+    <View style={{ alignItems: 'center', height: 120, justifyContent: 'center', width: 120 }}>
+      <Animated.View style={[styles.ring, { opacity, transform: [{ scale }] }]} />
+      <Pop style={styles.check}>
+        <Ionicons color={C.onLight} name="checkmark" size={36} />
+      </Pop>
     </View>
   )
 }
@@ -230,18 +293,18 @@ function LockedIn({ round }: { round: Round }) {
   const [h, m] = formatCountdown(today ? today.resolveAt + 3600_000 - now : 0).split(' ')
   return (
     <View style={{ flex: 1, gap: 22, justifyContent: 'center' }}>
-      <View style={{ alignItems: 'center', gap: 4 }}>
+      <Enter style={{ alignItems: 'center', gap: 4 }}>
         <Text style={styles.meta}>Results in</Text>
         <Text style={styles.countdown}>
           {h}
           <Text style={{ color: C.faint }}> {m ?? ''}</Text>
         </Text>
         <Text style={styles.meta}>Next round opens in {formatCountdown(round.closesAt - now)}</Text>
-      </View>
+      </Enter>
       {today ? (
-        <View style={styles.sheet}>
-          <PickList bySymbol={bySymbol} picks={today.picks} />
-        </View>
+        <Enter delay={150} distance={40} style={styles.sheet}>
+          <PickList bySymbol={bySymbol} picks={today.picks} stagger={60} />
+        </Enter>
       ) : null}
       <Button label="Past results" onPress={() => router.navigate('/results')} variant="ghost" />
     </View>
@@ -276,6 +339,7 @@ const styles = StyleSheet.create({
   pickSymbol: { color: C.text, flex: 1, fontFamily: FONT.display, fontSize: 16 },
   pill: { alignItems: 'center', backgroundColor: C.cardHigh, borderRadius: 999, flexDirection: 'row', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
   pillText: { color: C.text, fontFamily: FONT.medium, fontSize: 13 },
+  ring: { borderColor: C.up, borderRadius: 36, borderWidth: 2, height: 72, position: 'absolute', width: 72 },
   rail: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
   railItem: { borderColor: 'transparent', borderRadius: 22, borderWidth: 2, padding: 3 },
   railItemOn: { borderColor: C.text },
