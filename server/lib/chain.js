@@ -88,28 +88,70 @@ export async function cosignAndSend(tx) {
 }
 
 const txCache = new Map()
+let recent = { at: 0, value: null }
+let inflight = null
 
-/** Reads every forecast ever sent (newest first), following pagination. */
-export async function readForecasts({ max = 2000 } = {}) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** One getTransaction with backoff: the public devnet RPC rate-limits this method hard. */
+async function fetchTx(signature) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await connection.getTransaction(signature, { commitment: 'confirmed', maxSupportedTransactionVersion: 0 })
+    } catch (e) {
+      if (!/429|Too many requests/i.test(String(e?.message))) throw e
+      await sleep(400 * 2 ** attempt + Math.random() * 200)
+    }
+  }
+  return undefined
+}
+
+/**
+ * Reads every forecast ever sent (newest first), following pagination.
+ * Transactions never change once confirmed, so each one is fetched once per server instance;
+ * the whole list is reused for 15 s and concurrent callers share one read.
+ */
+export async function readForecasts(opts) {
+  if (recent.value && Date.now() - recent.at < 15_000) return recent.value
+  if (!inflight) {
+    inflight = readForecastsUncached(opts)
+      .then((v) => {
+        recent = { at: Date.now(), value: v }
+        return v
+      })
+      .catch((e) => {
+        if (recent.value) return recent.value // serve the last good read rather than fail
+        throw e
+      })
+      .finally(() => {
+        inflight = null
+      })
+  }
+  return inflight
+}
+
+async function readForecastsUncached({ max = 2000 } = {}) {
   const address = sponsorAddress()
   const sigs = []
   let before
   while (sigs.length < max) {
     const page = await connection.getSignaturesForAddress(address, { before, limit: 1000 }, 'confirmed')
     if (!page.length) break
-    sigs.push(...page.filter((s) => !s.err))
+    // The signature list already carries the memo text, so funding transfers and other noise are skipped
+    // without fetching their transactions. Self-paid forecasts also carry a memo.
+    sigs.push(...page.filter((s) => !s.err && (s.memo == null || s.memo.includes('tailcast:'))))
     before = page[page.length - 1].signature
     if (page.length < 1000) break
   }
   const forecasts = []
   const missing = sigs.filter((s) => !txCache.has(s.signature))
-  for (let i = 0; i < missing.length; i += 20) {
-    const batch = missing.slice(i, i + 20)
-    const txs = await connection.getTransactions(
-      batch.map((s) => s.signature),
-      { commitment: 'confirmed', maxSupportedTransactionVersion: 0 },
-    )
-    txs.forEach((t, j) => txCache.set(batch[j].signature, t))
+  // Two at a time keeps us under the public RPC's per-method limit.
+  for (let i = 0; i < missing.length; i += 2) {
+    const batch = missing.slice(i, i + 2)
+    const txs = await Promise.all(batch.map((s) => fetchTx(s.signature)))
+    txs.forEach((t, j) => {
+      if (t) txCache.set(batch[j].signature, t)
+    })
   }
   for (const s of sigs) {
     const t = txCache.get(s.signature)

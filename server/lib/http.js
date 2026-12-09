@@ -13,6 +13,8 @@ export function handler(fn) {
       if (out !== undefined && !res.headersSent) res.status(200).json(out)
     } catch (e) {
       const status = e.status || 400
+      // Never let a CDN keep an error around.
+      if (!res.headersSent) res.setHeader('Cache-Control', 'no-store')
       res.status(status).json({ error: e.message || String(e) })
     }
   }
