@@ -33,8 +33,10 @@ export function useCommitForecast() {
       return { ...result, notified }
     },
     onSuccess: () => {
-      // The server reads forecasts from the chain; give the RPC a moment, then refresh.
-      setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['tailcast'] }), 2500)
+      // The server reads forecasts from the chain, and devnet RPC indexing lags a few seconds: refresh a few times.
+      for (const ms of [2500, 7000, 15000, 30000]) {
+        setTimeout(() => void queryClient.invalidateQueries({ queryKey: ['tailcast'] }), ms)
+      }
     },
   })
 }
