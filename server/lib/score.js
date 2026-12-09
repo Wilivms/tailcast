@@ -120,6 +120,8 @@ export function calibration(resolvedForecasts) {
     .map((b) => ({ ...b, hitRate: b.hits / b.n }))
 }
 
+export const MIN_SCORED_PICKS = 10
+
 export function playerStats(wallet, forecasts, nowMs) {
   const mine = forecasts.filter((f) => f.wallet === wallet)
   const resolved = mine.filter((f) => f.status === 'resolved')
@@ -130,6 +132,8 @@ export function playerStats(wallet, forecasts, nowMs) {
     resolved: resolved.length,
     pending: mine.filter((f) => f.status === 'pending').length,
     points: resolved.reduce((s, f) => s + f.points, 0),
+    scoredPicks: picks.length,
+    meanPoints: picks.length ? Math.round((picks.reduce((s, p) => s + p.points, 0) / picks.length) * 10) / 10 : null,
     brier: picks.length ? picks.reduce((s, p) => s + p.brier, 0) / picks.length : null,
     hitRate: picks.length ? picks.filter((p) => p.correct).length / picks.length : null,
     streak: streak(
@@ -140,12 +144,58 @@ export function playerStats(wallet, forecasts, nowMs) {
   }
 }
 
+/**
+ * Ranked by average points per scored call, so playing more calls is not an advantage by itself.
+ * Players with fewer than MIN_SCORED_PICKS scored calls are listed after the ranked ones, as provisional.
+ */
 export function leaderboard(forecasts, nowMs) {
   const wallets = [...new Set(forecasts.map((f) => f.wallet))]
-  return wallets
-    .map((w) => playerStats(w, forecasts, nowMs))
-    .sort((a, b) => b.points - a.points || (a.brier ?? 1) - (b.brier ?? 1))
-    .map(({ calibration: _c, ...s }, i) => ({ rank: i + 1, ...s }))
+  const rows = wallets.map((w) => {
+    const { calibration: _c, ...s } = playerStats(w, forecasts, nowMs)
+    return { ...s, qualified: s.scoredPicks >= MIN_SCORED_PICKS }
+  })
+  const byMean = (a, b) => (b.meanPoints ?? -1e9) - (a.meanPoints ?? -1e9) || (a.brier ?? 1) - (b.brier ?? 1) || b.forecasts - a.forecasts
+  const ranked = rows.filter((r) => r.qualified).sort(byMean)
+  const provisional = rows.filter((r) => !r.qualified).sort(byMean)
+  return [...ranked, ...provisional].map((r, i) => ({ rank: i + 1, ...r }))
+}
+
+/**
+ * Crowd signal for each asset of the day: share of calls that say "higher",
+ * and the same share among calibrated players (weighted by how much better than a coin flip they are).
+ */
+export function crowdSignal(forecasts, day, nowMs, minCalls = 3) {
+  const skill = {}
+  for (const w of new Set(forecasts.map((f) => f.wallet))) {
+    const s = playerStats(w, forecasts, nowMs)
+    if (s.scoredPicks >= MIN_SCORED_PICKS && s.brier != null && s.brier < 0.25) skill[w] = 0.25 - s.brier
+  }
+  const agg = {}
+  for (const f of forecasts) {
+    if (f.day !== day) continue
+    for (const p of f.picks) {
+      const a = (agg[p.id] ||= { id: p.id, calls: 0, up: 0, wUp: 0, w: 0, calibratedCalls: 0 })
+      const pUp = p.up ? p.confidence / 100 : 1 - p.confidence / 100
+      a.calls++
+      a.up += pUp
+      if (skill[f.wallet]) {
+        a.calibratedCalls++
+        a.w += skill[f.wallet]
+        a.wUp += skill[f.wallet] * pUp
+      }
+    }
+  }
+  const out = {}
+  for (const a of Object.values(agg)) {
+    if (a.calls < minCalls) continue
+    out[a.id] = {
+      calls: a.calls,
+      upPct: Math.round((a.up / a.calls) * 100),
+      calibratedCalls: a.calibratedCalls,
+      calibratedUpPct: a.w > 0 ? Math.round((a.wUp / a.w) * 100) : null,
+    }
+  }
+  return out
 }
 
 export function describeAsset(id) {

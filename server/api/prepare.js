@@ -10,7 +10,7 @@ export default handler(async (req) => {
   if (!isWallet(wallet)) throw new Error('invalid wallet')
   if (!Array.isArray(picks)) throw new Error('picks must be an array')
   const day = dayKey(now())
-  const clean = picks.map((p) => ({ id: String(p.id), up: Boolean(p.up), confidence: Number(p.confidence) }))
+  const clean = picks.map((p) => ({ confidence: Number(p.confidence), id: String(p.id), up: Boolean(p.up) }))
   const { tx, memo } = await buildForecastTx({ wallet, day, picks: clean })
   return { day, memo, transaction: tx }
 })

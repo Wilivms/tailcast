@@ -5,7 +5,7 @@ import bs58 from 'bs58'
 
 import { dayKey, dayStartMs, roundAssets, ALL_ASSETS, DAY_MS, CONFIDENCE_LEVELS } from '../lib/round.js'
 import { decodeMemo, encodeMemo, memoFromLogs, validateForecast } from '../lib/memo.js'
-import { brier, points, resolveForecast, dedupeForecasts, streak, leaderboard, playerStats } from '../lib/score.js'
+import { brier, points, resolveForecast, dedupeForecasts, streak, leaderboard, playerStats, crowdSignal, MIN_SCORED_PICKS } from '../lib/score.js'
 
 const HOUR = 3600_000
 const START = Date.UTC(2026, 11, 9, 9, 30) // day the tests were written
@@ -37,7 +37,11 @@ test('memo round-trips and is validated', () => {
   assert.ok(memo.length < 200, 'memo stays short')
   assert.deepEqual(decodeMemo(memo), { day, picks })
   assert.ok(validateForecast(decodeMemo(memo)))
-  assert.throws(() => validateForecast({ day, picks: picks.slice(1) }))
+  assert.ok(validateForecast({ day, picks: picks.slice(0, 1) }), 'one pick is enough')
+  assert.throws(() => validateForecast({ day, picks: [] }))
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ id: `coin-${i}`, up: true, confidence: 65 }))
+  assert.throws(() => validateForecast({ day, picks: eleven }), /at most 10/)
+  assert.throws(() => validateForecast({ day, picks: [{ id: 'BONK', up: true, confidence: 65 }] }), /bad asset id/)
   assert.throws(() => validateForecast({ day, picks: [...picks.slice(1), { ...picks[1] }] }))
   assert.throws(() => validateForecast({ day, picks: picks.map((p) => ({ ...p, confidence: 50 })) }))
   assert.throws(() => decodeMemo('hello'))
@@ -131,7 +135,12 @@ test('signed forecast inspection accepts a genuine player signature and rejects 
   const ok = inspectSignedForecast(build(memo), { todayKey: day })
   assert.equal(ok.player, playerKp.publicKey.toBase58())
   assert.throws(() => inspectSignedForecast(build(memo), { todayKey: day + 1 }), /closed/)
-  assert.throws(() => inspectSignedForecast(build('tailcast:1:' + day + ':bonk+75'), { todayKey: day }))
+  assert.throws(() => inspectSignedForecast(build('tailcast:1:' + day + ':bonk+50'), { todayKey: day }))
+  // ten on-chain pool picks still fit in one transaction
+  const pools = Array.from({ length: 10 }, () => ({ id: `p:${Keypair.generate().publicKey.toBase58()}`, up: false, confidence: 90 }))
+  const big = build(encodeMemo(day, pools))
+  assert.ok(Buffer.from(big, 'base64').length <= 1232, 'fits the 1232-byte packet limit')
+  assert.equal(inspectSignedForecast(big, { todayKey: day }).forecast.picks.length, 10)
   // flip one byte of the memo after signing -> signature no longer valid
   const raw = Buffer.from(build(memo), 'base64')
   const idx = raw.indexOf(Buffer.from('+75'))
@@ -139,4 +148,45 @@ test('signed forecast inspection accepts a genuine player signature and rejects 
   assert.throws(() => inspectSignedForecast(raw.toString('base64'), { todayKey: day }), /signature/)
   assert.ok(new PublicKey(ok.player))
   assert.ok(CONFIDENCE_LEVELS.length === 4)
+})
+
+test('pool picks round-trip through the memo', () => {
+  const day = dayKey(START)
+  const pool = 'FktzPPXejbQLNhbBQdqJyJbhmwMmcykzzMuLBpk5X7Gb'
+  const picks = [{ id: `p:${pool}`, up: true, confidence: 55 }, { id: 'seeker', up: false, confidence: 90 }, { id: 'dogwifcoin', up: true, confidence: 65 }]
+  const back = decodeMemo(encodeMemo(day, picks))
+  assert.deepEqual(back.picks, picks)
+  assert.ok(validateForecast(back))
+})
+
+test('leaderboard ranks by average points and keeps players under the minimum as provisional', () => {
+  const series = (id) => [[START - HOUR, 1], [START + 25 * HOUR, 2]] // every asset went up
+  const mk = (wallet, n, d, conf, up = true) => {
+    const day = dayKey(START + d * DAY_MS)
+    const picks = Array.from({ length: n }, (_, i) => ({ id: `c${i}`, up, confidence: conf }))
+    const t = START + d * DAY_MS
+    const s = Object.fromEntries(picks.map((p) => [p.id, [[t - HOUR, 1], [t + 25 * HOUR, 2]]]))
+    return resolveForecast({ wallet, signature: wallet + d, blockTimeMs: t, day, picks }, s, START + 40 * DAY_MS)
+  }
+  // A: 10 calls at 90% right (mean 96). B: 20 calls at 65% right (mean 51, more total points). C: 3 calls at 90% (provisional).
+  const all = [mk('A', 10, 0, 90), mk('B', 10, 0, 65), mk('B', 10, 1, 65), mk('C', 3, 0, 90)]
+  const lb = leaderboard(all, START + 40 * DAY_MS)
+  assert.deepEqual(lb.map((r) => r.wallet), ['A', 'B', 'C'])
+  assert.equal(lb[0].meanPoints, 96)
+  assert.ok(lb[1].points > lb[0].points, 'B has more total points but ranks lower')
+  assert.equal(lb[2].qualified, false)
+  assert.equal(MIN_SCORED_PICKS, 10)
+  void series
+})
+
+test('crowd signal needs at least 3 calls and weights calibrated players', () => {
+  const day = dayKey(START + 5 * DAY_MS)
+  const t = START + 5 * DAY_MS
+  const f = (wallet, up, conf) => ({ wallet, signature: wallet + 'x', blockTimeMs: t, day, picks: [{ id: 'bonk', up, confidence: conf }], status: 'pending' })
+  const two = crowdSignal([f('a', true, 90), f('b', true, 90)], day, t)
+  assert.equal(two.bonk, undefined)
+  const three = crowdSignal([f('a', true, 90), f('b', true, 90), f('c', false, 90)], day, t)
+  assert.equal(three.bonk.calls, 3)
+  assert.equal(three.bonk.upPct, 63) // (0.9 + 0.9 + 0.1) / 3
+  assert.equal(three.bonk.calibratedUpPct, null) // nobody has a track record yet
 })

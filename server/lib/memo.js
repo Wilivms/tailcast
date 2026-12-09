@@ -3,7 +3,11 @@
 // "+" means the player expects the price to be higher 24 h after the transaction, "-" lower.
 // The number is the player's confidence in that direction, in percent.
 
-import { CONFIDENCE_LEVELS, roundAssets } from './round.js'
+import { CONFIDENCE_LEVELS } from './round.js'
+
+export const MAX_PICKS = 10
+// A pick is a Coingecko coin id ("bonk") or a Solana pool for on-chain long-tail tokens ("p:<pool address>").
+export const PICK_ID = /^(?:[a-z0-9][a-z0-9-]{0,60}|p:[1-9A-HJ-NP-Za-km-z]{32,44})$/
 
 export const MEMO_PREFIX = 'tailcast:1:'
 
@@ -24,20 +28,21 @@ export function decodeMemo(text) {
     .slice(sep + 1)
     .split(',')
     .map((part) => {
-      const m = /^([a-z0-9-]+?)([+-])(\d{2})$/.exec(part)
+      const m = /^(p:[1-9A-HJ-NP-Za-km-z]{32,44}|[a-z0-9-]+?)([+-])(\d{2})$/.exec(part)
       if (!m) throw new Error(`bad pick "${part}"`)
       return { id: m[1], up: m[2] === '+', confidence: Number(m[3]) }
     })
   return { day, picks }
 }
 
-/** Checks a forecast against the round it claims. Throws on the first problem. */
+/** Checks a forecast: 1 to 10 distinct picks, allowed confidence levels. Throws on the first problem. */
 export function validateForecast({ day, picks }) {
-  const expected = roundAssets(day).map((a) => a.id)
-  if (picks.length !== expected.length) throw new Error(`expected ${expected.length} picks`)
+  if (!Number.isInteger(day)) throw new Error('bad round')
+  if (!Array.isArray(picks) || picks.length < 1) throw new Error('pick at least one asset')
+  if (picks.length > MAX_PICKS) throw new Error(`at most ${MAX_PICKS} picks a day`)
   const seen = new Set()
   for (const p of picks) {
-    if (!expected.includes(p.id)) throw new Error(`${p.id} is not in round ${day}`)
+    if (!PICK_ID.test(p.id)) throw new Error(`bad asset id "${p.id}"`)
     if (seen.has(p.id)) throw new Error(`${p.id} picked twice`)
     if (!CONFIDENCE_LEVELS.includes(p.confidence)) throw new Error(`confidence ${p.confidence} not allowed`)
     seen.add(p.id)

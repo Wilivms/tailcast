@@ -2,7 +2,7 @@
 import http from 'node:http'
 import fs from 'node:fs'
 if (fs.existsSync('.env.local')) for (const l of fs.readFileSync('.env.local', 'utf8').split('\n')) { const m = /^([A-Z_]+)=(.*)$/.exec(l); if (m && !process.env[m[1]]) process.env[m[1]] = m[2] }
-const routes = ['round', 'leaderboard', 'player', 'prepare', 'submit', 'health']
+const routes = ['round', 'today', 'token', 'leaderboard', 'player', 'prepare', 'submit', 'health']
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
   const name = url.pathname.replace(/^\/api\//, '')
