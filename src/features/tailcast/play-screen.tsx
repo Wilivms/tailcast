@@ -5,13 +5,12 @@ import { useMemo, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
 import { explorerTx, type Pick, type Round } from './data-access/api'
 import { useCommitForecast, usePlayer, useRound } from './data-access/use-tailcast'
 import { ForecastCard } from './ui/forecast-card'
-import { AssetLogo, Attribution, Body, Button, Card, H1, Label, Screen, useNow } from './ui/primitives'
-import { C, CONFIDENCE_LABEL, formatCountdown } from './ui/theme'
+import { AssetLogo, Attribution, ConnectButton, Body, Button, Card, H1, Label, Screen, useNow } from './ui/primitives'
+import { C, CONFIDENCE_LABEL, formatCountdown , FONT } from './ui/theme'
 
 const ptsIf = (c: number, right: boolean) => Math.round(100 * (1 - 4 * (right ? 1 - c / 100 : c / 100) ** 2))
 
@@ -46,15 +45,13 @@ function Header({ streak }: { streak: number }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
       <View>
-        <Text style={styles.brand}>
-          tail<Text style={{ color: C.up }}>cast</Text>
-        </Text>
-        <Text style={{ color: C.muted, fontSize: 12 }}>Forecast the long tail. Daily.</Text>
+        <Text style={styles.brand}>tailcast</Text>
+        <Text style={{ color: C.muted, fontSize: 13 }}>Today&apos;s market forecast is yours to make</Text>
       </View>
       {streak > 0 ? (
         <View style={styles.streak}>
-          <Text style={{ color: C.gold, fontSize: 14, fontWeight: '800' }}>🔥 {streak}</Text>
-          <Text style={{ color: C.muted, fontSize: 10 }}>day streak</Text>
+          <Text style={{ color: C.gold, fontFamily: FONT.display, fontSize: 18 }}>{streak}</Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>day streak</Text>
         </View>
       ) : null}
     </View>
@@ -65,7 +62,7 @@ function Intro({ connect }: { connect: () => Promise<unknown> }) {
   return (
     <View style={{ gap: 18 }}>
       <Card style={{ gap: 14 }}>
-        <H1>Five markets. One day. How well calibrated are you?</H1>
+        <H1>Call five markets a day. See how well calibrated you really are.</H1>
         <Body>
           Every day Tailcast deals you five assets from the long tail of markets: Solana memecoins, DeFi and DePIN tokens,
           a tokenized stock or gold, and SKR. Call each one higher or lower in 24 hours, and say how sure you are.
@@ -79,14 +76,12 @@ function Intro({ connect }: { connect: () => Promise<unknown> }) {
         <View key={n} style={styles.step}>
           <Text style={styles.stepN}>{n}</Text>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{t}</Text>
+            <Text style={{ color: C.text, fontFamily: FONT.display, fontSize: 17 }}>{t}</Text>
             <Text style={{ color: C.muted, fontSize: 13 }}>{d}</Text>
           </View>
         </View>
       ))}
-      <WalletUiConnectButton connect={connect} size="lg">
-        Connect wallet to play
-      </WalletUiConnectButton>
+      <ConnectButton connect={connect} label="Connect wallet to play" />
     </View>
   )
 }
@@ -106,7 +101,6 @@ function Game({ round }: { round: Round }) {
   if (commit.data) {
     return (
       <Card style={{ alignItems: 'center', gap: 14 }}>
-        <Text style={{ fontSize: 48 }}>🦎</Text>
         <H1>Locked in.</H1>
         <Body center>
           Your five calls are on Solana devnet, signed by your wallet.
@@ -125,7 +119,7 @@ function Game({ round }: { round: Round }) {
     return (
       <View style={{ gap: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Label>Round {String(round.day).slice(4, 6)}/{String(round.day).slice(6)}</Label>
+          <Label>Round of {String(round.day).slice(6)}/{String(round.day).slice(4, 6)}</Label>
           <Label color={C.faint}>closes in {formatCountdown(round.closesAt - now)}</Label>
         </View>
         <Progress done={index} total={round.assets.length} />
@@ -166,11 +160,11 @@ function Game({ round }: { round: Round }) {
       </Card>
       <Card style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: C.up, fontSize: 22, fontWeight: '800' }}>+{best}</Text>
+          <Text style={{ color: C.up, fontFamily: FONT.displayHeavy, fontSize: 30 }}>+{best}</Text>
           <Text style={{ color: C.muted, fontSize: 12 }}>if every call is right</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: C.down, fontSize: 22, fontWeight: '800' }}>{worst}</Text>
+          <Text style={{ color: C.down, fontFamily: FONT.displayHeavy, fontSize: 30 }}>{worst}</Text>
           <Text style={{ color: C.muted, fontSize: 12 }}>if every call is wrong</Text>
         </View>
       </Card>
@@ -245,9 +239,9 @@ function ErrorCard({ message, retry }: { message: string; retry: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  brand: { color: C.text, fontSize: 30, fontWeight: '900', letterSpacing: -1 },
+  brand: { color: C.text, fontFamily: FONT.displayHeavy, fontSize: 32, letterSpacing: -1.2 },
   pickRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
-  step: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 18, borderWidth: 1, flexDirection: 'row', gap: 14, padding: 14 },
-  stepN: { backgroundColor: C.cardHigh, borderRadius: 14, color: C.up, fontSize: 16, fontWeight: '900', height: 28, lineHeight: 28, textAlign: 'center', width: 28 },
-  streak: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 14, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6 },
+  step: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 24, borderWidth: 1, flexDirection: 'row', gap: 14, padding: 16 },
+  stepN: { backgroundColor: C.cardHigh, borderRadius: 16, color: C.accent, fontFamily: FONT.display, fontSize: 16, height: 32, lineHeight: 32, textAlign: 'center', width: 32 },
+  streak: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 20, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
 })

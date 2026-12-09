@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useLeaderboard } from './data-access/use-tailcast'
 import { Attribution, Body, Card, H1, Screen } from './ui/primitives'
-import { C, shortAddress } from './ui/theme'
+import { C, shortAddress , FONT } from './ui/theme'
 
 export function RanksScreen() {
   const insets = useSafeAreaInsets()
@@ -41,7 +41,7 @@ export function RanksScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: C.text, fontWeight: '700' }}>{me ? 'You' : shortAddress(r.wallet)}</Text>
                   <Text style={{ color: C.faint, fontSize: 11 }}>
-                    {r.resolved} scored · {r.pending} pending{r.streak ? ` · 🔥${r.streak}` : ''}
+                    {r.resolved} scored, {r.pending} pending{r.streak ? `, ${r.streak}-day streak` : ''}
                   </Text>
                 </View>
                 <Text style={[styles.numText, styles.num, { color: r.points >= 0 ? C.up : C.down }]}>{r.points}</Text>
@@ -58,10 +58,10 @@ export function RanksScreen() {
 }
 
 const styles = StyleSheet.create({
-  me: { backgroundColor: C.cardHigh, borderRadius: 14 },
+  me: { backgroundColor: C.cardHigh, borderRadius: 20 },
   num: { textAlign: 'right', width: 56 },
   numText: { color: C.text, fontWeight: '700' },
-  rank: { color: C.muted, fontSize: 16, fontWeight: '900', width: 34 },
+  rank: { color: C.muted, fontFamily: FONT.display, fontSize: 18, width: 34 },
   row: { alignItems: 'center', flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 12 },
-  th: { color: C.faint, fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
+  th: { color: C.faint, fontSize: 12 },
 })

@@ -4,12 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg'
 
 import { WalletFeatureAccount } from '@/features/wallet/wallet-feature-account'
-import { WalletUiConnectButton } from '@/features/wallet/ui/wallet-ui-connect-button'
 
 import type { CalibrationBucket } from './data-access/api'
 import { usePlayer } from './data-access/use-tailcast'
-import { Attribution, Body, Card, H1, Label, Screen, Stat } from './ui/primitives'
-import { C } from './ui/theme'
+import { Attribution, Body, Card, ConnectButton, H1, Label, Screen, Stat } from './ui/primitives'
+import { C , FONT } from './ui/theme'
 
 export function ProfileScreen() {
   const insets = useSafeAreaInsets()
@@ -25,9 +24,7 @@ export function ProfileScreen() {
         {wallet.account ? (
           <WalletFeatureAccount account={wallet.account} disconnect={wallet.disconnect} />
         ) : (
-          <WalletUiConnectButton connect={wallet.connect} size="lg">
-            Connect wallet
-          </WalletUiConnectButton>
+          <ConnectButton connect={wallet.connect} />
         )}
         {s ? (
           <>

@@ -6,7 +6,7 @@ import { ASSET_SYMBOL } from './ui/symbols'
 import { explorerTx, type Forecast } from './data-access/api'
 import { usePlayer } from './data-access/use-tailcast'
 import { Attribution, Body, Card, H1, Label, Screen, useNow } from './ui/primitives'
-import { C, formatCountdown, formatPct } from './ui/theme'
+import { C, formatCountdown, formatPct , FONT } from './ui/theme'
 
 export function ResultsScreen() {
   const insets = useSafeAreaInsets()
@@ -41,9 +41,9 @@ function ForecastResult({ forecast: f, now }: { forecast: Forecast; now: number 
   return (
     <Card style={{ gap: 12 }}>
       <View style={styles.head}>
-        <Label>Round {date}</Label>
+        <Label>Round of {date}</Label>
         {f.status === 'resolved' ? (
-          <Text style={{ color: (f.points ?? 0) >= 0 ? C.up : C.down, fontSize: 20, fontWeight: '900' }}>
+          <Text style={{ color: (f.points ?? 0) >= 0 ? C.up : C.down, fontFamily: FONT.displayHeavy, fontSize: 24 }}>
             {(f.points ?? 0) >= 0 ? '+' : ''}
             {f.points} pts
           </Text>

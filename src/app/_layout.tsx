@@ -4,6 +4,13 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
+import {
+  BricolageGrotesque_500Medium,
+  BricolageGrotesque_700Bold,
+  BricolageGrotesque_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/bricolage-grotesque'
+import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
 import { Uniwind } from 'uniwind'
 
@@ -11,8 +18,14 @@ import { AppProviders } from '@/features/core/data-access/app-providers'
 import { C } from '@/features/tailcast/ui/theme'
 
 Uniwind.setTheme('dark')
+void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
 export default function Layout() {
+  const [loaded, error] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold })
+  useEffect(() => {
+    if (loaded || error) void SplashScreen.hideAsync().catch(() => undefined)
+  }, [loaded, error])
+  if (!loaded && !error) return null
   return (
     <AppProviders>
       <AppTabs />
@@ -47,7 +60,7 @@ function AppTabs() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: C.bg },
-        tabBarActiveTintColor: C.up,
+        tabBarActiveTintColor: C.accent,
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: C.faint,
         tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.line },

@@ -2,10 +2,25 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg'
 
-import { C, KIND_LABEL } from './theme'
+import { LinearGradient as Glow } from 'expo-linear-gradient'
+
+import { C, FONT, KIND_LABEL } from './theme'
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <View style={s.screen}>{children}</View>
+  return (
+    <View style={s.screen}>
+      {/* sky glow behind the header, like dawn over the twilight */}
+      <Glow
+        colors={['rgba(122,92,255,0.42)', 'rgba(59,75,216,0.18)', C.bg]}
+        locations={[0, 0.45, 1]}
+        end={{ x: 0.7, y: 1 }}
+        pointerEvents="none"
+        start={{ x: 0.1, y: 0 }}
+        style={s.glow}
+      />
+      {children}
+    </View>
+  )
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
@@ -50,7 +65,7 @@ export function Button({
   disabled?: boolean
   color?: string
 }) {
-  const bg = variant === 'primary' ? (color ?? C.up) : 'transparent'
+  const bg = variant === 'primary' ? (color ?? C.text) : 'transparent'
   return (
     <Pressable
       accessibilityRole="button"
@@ -61,7 +76,7 @@ export function Button({
         { backgroundColor: bg, borderColor: variant === 'ghost' ? C.line : bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
       ]}
     >
-      <Text style={[s.buttonText, { color: variant === 'primary' ? '#0A0D12' : C.text }]}>{label}</Text>
+      <Text style={[s.buttonText, { color: variant === 'primary' ? C.onLight : C.text }]}>{label}</Text>
     </Pressable>
   )
 }
@@ -82,7 +97,7 @@ export function AssetLogo({ image, symbol, size = 44 }: { image?: string; symbol
       <Image
         onError={() => setFailed(true)}
         source={{ uri: image }}
-        style={{ backgroundColor: C.cardHigh, borderRadius: size / 2, height: size, width: size }}
+        style={{ backgroundColor: C.cardSolid, borderRadius: size / 2, height: size, width: size }}
       />
     )
   }
@@ -128,17 +143,38 @@ export function useNow(everyMs = 30_000) {
 
 const s = StyleSheet.create({
   attribution: { color: C.faint, fontSize: 11, marginTop: 8, textAlign: 'center' },
-  body: { fontSize: 14, lineHeight: 20 },
-  button: { alignItems: 'center', borderRadius: 16, borderWidth: 1, paddingHorizontal: 18, paddingVertical: 15 },
-  buttonText: { fontSize: 16, fontWeight: '800', letterSpacing: 0.2 },
-  card: { backgroundColor: C.card, borderColor: C.line, borderRadius: 22, borderWidth: 1, padding: 18 },
-  chip: { alignSelf: 'flex-start', borderRadius: 999, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 3 },
-  chipText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3, textTransform: 'uppercase' },
-  h1: { color: C.text, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
-  label: { fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  logoFallback: { alignItems: 'center', backgroundColor: C.cardHigh, justifyContent: 'center' },
+  body: { fontSize: 15, lineHeight: 22 },
+  button: { alignItems: 'center', borderRadius: 999, borderWidth: 1, paddingHorizontal: 22, paddingVertical: 16 },
+  buttonText: { fontFamily: FONT.display, fontSize: 16, letterSpacing: 0.1 },
+  card: { backgroundColor: C.card, borderColor: C.line, borderRadius: 28, borderWidth: 1, padding: 20 },
+  chip: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+  chipText: { fontFamily: FONT.medium, fontSize: 12 },
+  glow: { height: 520, left: 0, position: 'absolute', right: 0, top: 0 },
+  h1: { color: C.text, fontFamily: FONT.display, fontSize: 30, letterSpacing: -0.8, lineHeight: 34 },
+  label: { fontFamily: FONT.medium, fontSize: 14 },
+  logoFallback: { alignItems: 'center', backgroundColor: C.cardSolid, justifyContent: 'center' },
   screen: { backgroundColor: C.bg, flex: 1 },
   stat: { alignItems: 'flex-start', flex: 1, gap: 2 },
-  statLabel: { color: C.muted, fontSize: 12 },
-  statValue: { fontSize: 22, fontWeight: '800' },
+  statLabel: { color: C.muted, fontSize: 13 },
+  statValue: { fontFamily: FONT.display, fontSize: 26, letterSpacing: -0.5 },
 })
+
+/** Connect button in Tailcast colors, with the template's cancel handling. */
+export function ConnectButton({ connect, label = 'Connect wallet' }: { connect: () => Promise<unknown>; label?: string }) {
+  const [error, setError] = useState<string | null>(null)
+  async function run() {
+    setError(null)
+    try {
+      await connect()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      setError(/cancel/i.test(msg) ? 'The wallet request was dismissed. Tap to try again.' : `Could not connect: ${msg}`)
+    }
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Button label={label} onPress={() => void run()} />
+      {error ? <Text style={{ color: C.down, fontSize: 13, textAlign: 'center' }}>{error}</Text> : null}
+    </View>
+  )
+}

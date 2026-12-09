@@ -61,7 +61,7 @@
     "userInterfaceStyle": "dark",
     "web": {
       "favicon": "./assets/images/favicon.png",
-      "output": "static"
+      "output": "single"
     },
     "version": "1.0.0",
     "extra": {

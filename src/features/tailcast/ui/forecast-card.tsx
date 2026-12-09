@@ -4,7 +4,7 @@ import { Animated, PanResponder, Pressable, StyleSheet, Text, useWindowDimension
 
 import type { RoundAsset } from '../data-access/api'
 import { AssetLogo, KindChip, Sparkline } from './primitives'
-import { C, CONFIDENCE_LABEL, formatPct, formatPrice } from './theme'
+import { C, CONFIDENCE_LABEL, formatPct, formatPrice , FONT } from './theme'
 
 const THRESHOLD = 110
 
@@ -78,10 +78,10 @@ export function ForecastCard({
         style={[styles.card, { transform: [{ translateX: pan.x }, { translateY: Animated.multiply(pan.y, 0.15) }, { rotate }] }]}
       >
         <Animated.View style={[styles.stamp, styles.stampUp, { opacity: upOpacity }]}>
-          <Text style={[styles.stampText, { color: C.up }]}>HIGHER</Text>
+          <Text style={[styles.stampText, { color: C.up }]}>Higher</Text>
         </Animated.View>
         <Animated.View style={[styles.stamp, styles.stampDown, { opacity: downOpacity }]}>
-          <Text style={[styles.stampText, { color: C.down }]}>LOWER</Text>
+          <Text style={[styles.stampText, { color: C.down }]}>Lower</Text>
         </Animated.View>
 
         <View style={styles.row}>
@@ -104,7 +104,7 @@ export function ForecastCard({
           </Text>
         </View>
         <Sparkline color={trend} data={spark} height={96} width={width - 76} />
-        <Text style={styles.question}>Higher or lower than now, 24 hours after you lock in?</Text>
+        <Text style={styles.question}>Higher or lower in 24 hours?</Text>
       </Animated.View>
 
       <View style={styles.levels}>
@@ -115,8 +115,8 @@ export function ForecastCard({
             onPress={() => onConfidence(l)}
             style={[styles.level, confidence === l && styles.levelOn]}
           >
-            <Text style={[styles.levelPct, confidence === l && { color: '#0A0D12' }]}>{l}%</Text>
-            <Text style={[styles.levelName, confidence === l && { color: '#0A0D12' }]}>{CONFIDENCE_LABEL[l]}</Text>
+            <Text style={[styles.levelPct, confidence === l && { color: C.onLight }]}>{l}%</Text>
+            <Text style={[styles.levelName, confidence === l && { color: C.onLight }]}>{CONFIDENCE_LABEL[l]}</Text>
           </Pressable>
         ))}
       </View>
@@ -126,34 +126,34 @@ export function ForecastCard({
           <Text style={[styles.actionText, { color: C.down }]}>↓ Lower</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => press(true)} style={[styles.action, { backgroundColor: C.up, borderColor: C.up }]}>
-          <Text style={[styles.actionText, { color: '#0A0D12' }]}>Higher ↑</Text>
+          <Text style={[styles.actionText, { color: C.onLight }]}>Higher ↑</Text>
         </Pressable>
       </View>
-      <Text style={styles.hint}>Swipe right for higher, left for lower. Pick how sure you are first.</Text>
+      <Text style={styles.hint}>Pick how sure you are, then swipe right for higher or left for lower.</Text>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  action: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, flex: 1, paddingVertical: 16 },
-  actionText: { fontSize: 17, fontWeight: '800' },
+  action: { alignItems: 'center', borderRadius: 999, borderWidth: 1.5, flex: 1, paddingVertical: 17 },
+  actionText: { fontFamily: FONT.display, fontSize: 17 },
   actions: { flexDirection: 'row', gap: 12 },
-  card: { backgroundColor: C.card, borderColor: C.line, borderRadius: 28, borderWidth: 1, gap: 14, overflow: 'hidden', padding: 20 },
-  change: { fontSize: 14, fontWeight: '700' },
-  counter: { color: C.faint, fontSize: 13, fontWeight: '700' },
+  card: { backgroundColor: C.cardSolid, borderColor: C.line, borderRadius: 32, borderWidth: 1, gap: 14, overflow: 'hidden', padding: 22 },
+  change: { fontFamily: FONT.medium, fontSize: 14 },
+  counter: { color: C.faint, fontFamily: FONT.medium, fontSize: 14 },
   hint: { color: C.faint, fontSize: 12, textAlign: 'center' },
-  level: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 14, borderWidth: 1, flex: 1, paddingVertical: 9 },
-  levelName: { color: C.muted, fontSize: 11, fontWeight: '600' },
+  level: { alignItems: 'center', backgroundColor: C.card, borderColor: C.line, borderRadius: 999, borderWidth: 1, flex: 1, paddingVertical: 10 },
+  levelName: { color: C.muted, fontSize: 11 },
   levelOn: { backgroundColor: C.accent, borderColor: C.accent },
-  levelPct: { color: C.text, fontSize: 15, fontWeight: '800' },
+  levelPct: { color: C.text, fontFamily: FONT.display, fontSize: 17 },
   levels: { flexDirection: 'row', gap: 8 },
   name: { color: C.muted, fontSize: 14 },
-  price: { color: C.text, fontSize: 36, fontWeight: '800', letterSpacing: -1 },
-  question: { color: C.text, fontSize: 15, fontWeight: '600' },
+  price: { color: C.text, fontFamily: FONT.displayHeavy, fontSize: 44, letterSpacing: -1.5, lineHeight: 48 },
+  question: { color: C.text, fontFamily: FONT.medium, fontSize: 16 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  stamp: { borderRadius: 10, borderWidth: 3, paddingHorizontal: 10, paddingVertical: 4, position: 'absolute', top: 22, zIndex: 2 },
-  stampDown: { borderColor: C.down, right: 18, transform: [{ rotate: '12deg' }] },
-  stampText: { fontSize: 22, fontWeight: '900', letterSpacing: 2 },
-  stampUp: { borderColor: C.up, left: 18, transform: [{ rotate: '-12deg' }] },
-  symbol: { color: C.text, fontSize: 22, fontWeight: '800' },
+  stamp: { borderRadius: 999, borderWidth: 2, paddingHorizontal: 14, paddingVertical: 6, position: 'absolute', top: 22, zIndex: 2 },
+  stampDown: { backgroundColor: 'rgba(255,138,138,0.12)', borderColor: C.down, right: 18, transform: [{ rotate: '8deg' }] },
+  stampText: { fontFamily: FONT.displayHeavy, fontSize: 20, letterSpacing: 1 },
+  stampUp: { backgroundColor: 'rgba(124,224,195,0.12)', borderColor: C.up, left: 18, transform: [{ rotate: '-8deg' }] },
+  symbol: { color: C.text, fontFamily: FONT.display, fontSize: 22 },
 })
