@@ -1,41 +1,47 @@
 # Tailcast
 
-**Forecast the long tail. Daily.** A native Android app for Solana Seeker where you call five long-tail markets a day, higher or lower in 24 hours, say how sure you are, and get scored with a Brier score.
+**Forecast the long tail. Daily.** A native Android app for Solana Seeker. Pick up to ten long-tail assets a day, call each one higher or lower in 24 hours, say how sure you are, and get scored with a Brier score. Every forecast is signed on Solana before the price moves.
 
 Built for **Long Tail: Seeker Mobile Apps with Coingecko Data** (Superteam Earn × Coingecko API × Solana Mobile, 1–15 Dec 2026). Data by Coingecko API.
 
 | | |
 |---|---|
-| APK | [GitHub Releases](../../releases/latest) (`tailcast.apk`) |
+| APK | [Latest GitHub release](../../releases/latest) |
 | Demo video | _link in the release notes_ |
-| Server (Coingecko proxy + sponsor) | https://tailcast-dun.vercel.app/api/round |
-| Network | Solana **devnet** (forecasts) · mainnet read-only (`.skr` name, Seeker Genesis Token) |
+| Server (Coingecko proxy, fee sponsor, leaderboard) | https://tailcast-dun.vercel.app/api/today |
+| Network | Solana **devnet** for forecasts; mainnet read-only for the `.skr` name and the Seeker Genesis Token |
 
-## Why it only makes sense on a phone
+## What you can do
 
-Tailcast is a 30-second daily habit: open, swipe five cards, sign once, close. The loop is driven by things a browser tab can't do well:
+- **Decks, for a quick round.** Tap a theme (Memecoins, Solana & Seeker, DePIN, AI agents, Stocks & gold, Trending on-chain), choose 3, 5 or 10 calls, and the cards are dealt.
+- **Pro pick, for players who know what they want.** Spin a 3D ring of about 100 assets and hand-pick up to 10. SKR, the Seeker token, opens the ring.
+- **The real long tail.** The Trending on-chain deck is today's hottest Solana pools from the Coingecko on-chain API. Each one comes with a safety check: GeckoTerminal score, mint and freeze authority, and the share held by the top 10 holders.
+- **Crowd signal.** Each card shows the share of today's calls that say higher, and the same share among well-calibrated players. If those players lean against your call, the app tells you after you lock in.
+- **One gesture per call.** Lift for higher, pull for lower. How far you go sets your confidence: 55, 65, 75 or 90%. Haptics mark each level.
+- **One signature.** Mobile Wallet Adapter signs a Memo transaction on Solana. Tailcast pays the fee, so players need no SOL.
+- **Results, leaderboard, calibration.** Scores land 25 hours later, with a local notification. The leaderboard ranks average points per call; your profile shows your streak and a calibration chart (stated confidence against hit rate).
+- **Home-screen widget.** Shows whether today's round is open, or your calls and the countdown to their results. Tapping it opens the app.
 
-- **Swipe cards with haptics.** Right for higher, left for lower, after picking a confidence (55, 65, 75 or 90%).
-- **One wallet signature through Mobile Wallet Adapter / Seeker Seed Vault** locks the forecast on Solana.
-- **Push notifications.** A local notification lands 25 hours later ("Your Tailcast results are in"), and a reminder when the next round opens, which keeps the streak alive.
-- **Seeker identity.** The profile shows your `.skr` name and a "Seeker verified" badge when the wallet holds the Seeker Genesis Token. **SKR is in every round.**
+## Why it belongs on a phone
+
+Tailcast is a one-minute daily habit: open from the widget, make your calls, sign once, close. It leans on things a browser tab can't do well: a gesture per call with haptics, a Seed Vault signature through Mobile Wallet Adapter, scheduled notifications that bring you back for results, and a home-screen widget. On a Seeker, the profile shows your `.skr` name and a "Seeker verified" badge when the wallet holds the Seeker Genesis Token.
 
 ## How a round works
 
-1. Every UTC day, the server deals the same five assets to everyone, chosen deterministically from the date: three Solana tokens (memecoins, DeFi, DePIN), one real-world asset (a tokenized stock or tokenized gold) and SKR. Anyone can recompute the set (`server/lib/round.js`).
-2. For each asset the player picks higher or lower and a confidence.
-3. The app asks the server for an unsigned transaction: one **Memo** instruction, signed by the player, with the Tailcast sponsor as fee payer. The wallet signs through MWA, the server checks the signature and the forecast, co-signs as fee payer and sends it. **Players need no SOL.** If the sponsor is down, the app falls back to a self-paid transaction.
-4. The forecast is now public and timestamped on chain, for example:
-   `tailcast:1:20261209:bonk+55,official-trump-65,pyth-network+75,apple-xstock-90,seeker+65`
-5. 24 hours after the block time, each call is scored against Coingecko's hourly price history:
-   - the call becomes a probability that the price goes up (`p = confidence` for higher, `1 − confidence` for lower),
-   - **Brier score** `b = (p − outcome)²`, from 0 (perfect) to 1 (confidently wrong),
-   - **points** `= 100 × (1 − 4b)`: a coin flip scores 0, a right call at 90% scores +96, a wrong one at 90% scores −224.
+1. Every UTC day is a round. A player commits one forecast per round with 1 to 10 calls.
+2. The app asks the server for an unsigned transaction: one **Memo** instruction signed by the player, with the Tailcast sponsor as fee payer. The wallet signs through MWA. The server checks the signature and the forecast, co-signs as fee payer and sends it. If the sponsor is down, the app falls back to a self-paid transaction.
+3. The forecast is now public and timestamped on chain, for example:
+   `tailcast:1:20261209:seeker+75,anthropic-xstock-55,p:<pool address>-90`
+   (`+` higher, `-` lower, then the confidence; `p:` marks an on-chain pool).
+4. 24 hours after the block time, each call is scored against Coingecko hourly prices: coin prices from `market_chart/range`, pool prices from on-chain hourly OHLCV.
+   - The call becomes a probability that the price goes up: `p = confidence` for higher, `1 − confidence` for lower.
+   - **Brier score** `b = (p − outcome)²`, from 0 (perfect) to 1 (confidently wrong).
+   - **Points** `= 100 × (1 − 4b)`. A coin flip scores 0, a right call at 90% scores +96, a wrong one at 90% scores −224.
 
-   This is a proper scoring rule: the best long-run strategy is to state your true confidence. Bluffing costs more than it earns.
-6. Results, a leaderboard and a **calibration chart** (stated confidence against hit rate) show how well calibrated you are.
+   This is a proper scoring rule: the best long-run strategy is to state your true confidence.
+5. **Leaderboard:** players are ranked by average points per scored call, so playing more is not an edge by itself. You need 10 scored calls to rank; until then you are listed as provisional.
 
-The leaderboard has no database. The server rebuilds it from the chain: every forecast touches the sponsor address, so `getSignaturesForAddress(sponsor)` plus Coingecko prices is the whole state. Anyone can audit it.
+There is no database. Every forecast touches the sponsor address, so `getSignaturesForAddress(sponsor)` plus Coingecko prices is the whole state, and anyone can audit it.
 
 ## How Coingecko API is used
 
@@ -43,31 +49,45 @@ All calls go through the Tailcast server (`server/lib/coingecko.js`), so **no AP
 
 | Endpoint | Used for |
 |---|---|
-| `/coins/markets?ids=…&sparkline=true&price_change_percentage=24h,7d` | The daily cards: price, logo, 24 h and 7 d change, 7-day sparkline |
-| `/coins/{id}/market_chart/range` | Hourly price history used to score every forecast (start price at block time, end price 24 h later) |
+| `/coins/markets?category=…` (solana-meme-coins, solana-ecosystem, depin, ai-agents, ai-meme-coins, xstocks-ecosystem, tokenized-gold) | Building the decks: about 100 assets with price, logo, 24 h and 7 d change, 7-day sparkline |
+| `/coins/markets?ids=…` | Curated Solana & Seeker deck (SKR, SOL, JUP, JTO, RAY, PYTH…) and labels for past picks |
+| `/coins/{id}/market_chart/range` | Hourly price history to score coin calls |
+| `/onchain/networks/solana/trending_pools` | Trending on-chain deck |
+| `/onchain/networks/solana/tokens/{address}/info` | Safety check: GeckoTerminal score, mint and freeze authority, honeypot flag, holder concentration |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | Pool sparklines, and hourly closes to score on-chain calls |
+| `/onchain/networks/solana/pools/{pool}` | Labels for pools that are no longer trending |
 
-Coingecko covers the full range of the round in one API: Solana memecoins (BONK, WIF, POPCAT, PENGU, FARTCOIN, TRUMP), Solana DeFi and DePIN (JUP, JTO, RAY, PYTH, RENDER, HNT), **tokenized stocks** (NVDAx, TSLAx, AAPLx), **tokenized gold** (XAUt) and **SKR**. Settled hourly series are cached for a day; live data for a minute.
+Stablecoins and wrapped or staked tokens are filtered out. Trending pools need at least $20k of liquidity. Settled hourly series are cached for a day, live data for a minute to ten minutes.
 
 ## How Solana Mobile is used
 
-- **Scaffolded from the official template** `expo-kit-wallet` (`npx solana-mobile@latest create`), Expo + React Native + Solana Kit + `@wallet-ui/react-native-kit`.
-- **Mobile Wallet Adapter**: connect, then `signTransactions` on the sponsored memo transaction (`src/features/tailcast/data-access/commit-forecast.ts`). Fallback path uses `sendTransactions`.
-- **Seeker features**: `.skr` primary domain (`@solana-mobile/skr-domain`) and Seeker Genesis Token check (`@solana-mobile/skr-genesis-token`) on the profile; SKR is one of the five assets in every round.
-- **Native Android**: swipe gestures, haptics (`expo-haptics`), scheduled local notifications (`expo-notifications`) on their own channel.
+- **Scaffolded from the official template** `expo-kit-wallet` (`npx solana-mobile@latest create`): Expo, React Native, Solana Kit, `@wallet-ui/react-native-kit`.
+- **Mobile Wallet Adapter:** connect, then `signTransactions` on the sponsored memo transaction (`src/features/tailcast/data-access/commit-forecast.ts`). The fallback path uses `sendTransactions`.
+- **Seeker features:** `.skr` primary domain (`@solana-mobile/skr-domain`) and Seeker Genesis Token check (`@solana-mobile/skr-genesis-token`) on the profile. SKR has its own place in the Solana & Seeker deck.
+- **Native Android:** gesture dial with haptics (`expo-haptics`), scheduled local notifications (`expo-notifications`), home-screen widget (`react-native-android-widget`, rendered in a headless task).
 
 ## Run it
 
-### Server (Coingecko proxy, sponsor, leaderboard)
+### Server
 
 ```bash
 cd server
 npm install
 cp .env.example .env.local   # COINGECKO_API_KEY, COINGECKO_PLAN, SPONSOR_SECRET_KEY (devnet, funded)
-npm test                      # scoring, memo, signature checks, and every day from now to +1 month
-node dev-server.js            # http://localhost:8787/api/round
+npm test                      # scoring, memo format, signature checks, and every day from now to +1 month
+node dev-server.js            # http://localhost:8787/api/today
 ```
 
 Deploy the `server/` folder to Vercel with the same environment variables.
+
+| Route | |
+|---|---|
+| `GET /api/today` | Decks, assets, crowd signal, round timing |
+| `GET /api/token?address=&pool=` | Safety check and sparkline for an on-chain token |
+| `POST /api/prepare` | Unsigned forecast transaction |
+| `POST /api/submit` | Checks, co-signs and sends the signed transaction |
+| `GET /api/player?wallet=` | History, scores, calibration, rank |
+| `GET /api/leaderboard` | Ranking rebuilt from the chain |
 
 ### App
 
@@ -82,18 +102,21 @@ cd android && ./gradlew assembleRelease
 ### Test it like a judge
 
 1. Install the Fake Wallet: `npx solana-mobile@latest device install fakewallet` (or the `fakewallet` APK from the mobile-wallet-adapter releases).
-2. Install `tailcast.apk`, open it, tap **Connect wallet to play**, approve in the wallet.
-3. Swipe the five cards, tap **Sign & lock in on Solana**, approve. The transaction opens on Solana Explorer (devnet).
-4. Results land after 24 h; the leaderboard updates as soon as the transaction confirms.
+2. Install the APK from the latest release, open it, tap **Connect wallet to play** and approve in the wallet.
+3. Tap a deck and choose 3 calls, or switch to **Pro pick** and tap a few cards on the ring.
+4. Lift or pull for each call, then **Lift to sign** and approve. Open the transaction on Solana Explorer (devnet).
+5. Long-press the home screen, then Widgets, then Tailcast, to add the widget.
+6. Results land 25 hours later; the leaderboard lists you as soon as the transaction confirms.
 
 ## Repository
 
 ```
-src/app/                       tabs: Play, Results, Ranks, You
-src/features/tailcast/         screens, swipe card, data access, notifications
-server/api/                    round, prepare, submit, player, leaderboard, health
-server/lib/                    round selection, memo format, scoring, Solana, Coingecko
-server/test/                   node --test suite
+src/app/                         tabs: Play, Results, Ranks, You
+src/features/tailcast/           screens, deck and pro pickers, 3D ring, gesture dial, data access, notifications
+src/features/tailcast/widget/    Android home-screen widget
+server/api/                      today, token, prepare, submit, player, leaderboard, health
+server/lib/                      decks, memo format, scoring, crowd signal, Solana, Coingecko
+server/test/                     node --test suite
 ```
 
 Everything in this repository was built during the hackathon window (from 1 Dec 2026), starting from the official Solana Mobile template.
