@@ -35,6 +35,37 @@ export const KIND_LABEL: Record<string, { label: string; color: string }> = {
   gold: { color: C.muted, label: 'Tokenized gold' },
   seeker: { color: C.seeker, label: 'Seeker token' },
   token: { color: C.muted, label: 'Token' },
+  memes: { color: C.muted, label: 'Memecoin' },
+  solana: { color: C.muted, label: 'Solana' },
+  ai: { color: C.muted, label: 'AI agent' },
+  stocks: { color: C.muted, label: 'Tokenized stock' },
+  trending: { color: C.up, label: 'Trending on-chain' },
+}
+
+/** NYSE regular hours, 9:30 to 16:00 New York time, weekdays. Holidays are not handled. */
+export function usMarketOpen(nowMs: number) {
+  const d = new Date(nowMs)
+  const y = d.getUTCFullYear()
+  // US daylight time: second Sunday of March to first Sunday of November, at 2:00 local.
+  const nthSunday = (month: number, n: number) => {
+    const first = new Date(Date.UTC(y, month, 1)).getUTCDay()
+    return 1 + ((7 - first) % 7) + 7 * (n - 1)
+  }
+  const dstStart = Date.UTC(y, 2, nthSunday(2, 2), 7)
+  const dstEnd = Date.UTC(y, 10, nthSunday(10, 1), 6)
+  const offsetH = nowMs >= dstStart && nowMs < dstEnd ? 4 : 5
+  const ny = new Date(nowMs - offsetH * 3600_000)
+  const day = ny.getUTCDay()
+  const mins = ny.getUTCHours() * 60 + ny.getUTCMinutes()
+  return day > 0 && day < 6 && mins >= 570 && mins < 960
+}
+
+export function formatUsd(n?: number | null) {
+  if (n == null || !Number.isFinite(n)) return '–'
+  if (n >= 1e9) return `$${(n / 1e9).toFixed(1)}B`
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}M`
+  if (n >= 1e3) return `$${Math.round(n / 1e3)}K`
+  return `$${Math.round(n)}`
 }
 
 export const CONFIDENCE_LABEL: Record<number, string> = {

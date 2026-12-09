@@ -29,14 +29,14 @@ export function ProfileScreen() {
         {s ? (
           <>
             <Card style={{ flexDirection: 'row', gap: 10 }}>
-              <Stat color={s.points >= 0 ? C.up : C.down} label="Points" value={String(s.points)} />
+              <Stat color={(s.meanPoints ?? 0) >= 0 ? C.up : C.down} label="Avg per call" value={s.meanPoints == null ? '—' : s.meanPoints.toFixed(1)} />
               <Stat label={player.data?.rank ? `of ${player.data.players}` : 'Rank'} value={player.data?.rank ? `#${player.data.rank}` : '—'} />
               <Stat color={C.gold} label="Streak" value={`${s.streak}d`} />
             </Card>
             <Card style={{ flexDirection: 'row', gap: 10 }}>
               <Stat label="Brier score" value={s.brier == null ? '—' : s.brier.toFixed(3)} />
               <Stat label="Hit rate" value={s.hitRate == null ? '—' : `${Math.round(s.hitRate * 100)}%`} />
-              <Stat label="Rounds" value={String(s.forecasts)} />
+              <Stat label="Scored calls" value={String(s.scoredPicks ?? 0)} />
             </Card>
             <Card style={{ gap: 10 }}>
               <Label>Calibration</Label>

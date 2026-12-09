@@ -9,6 +9,20 @@ export function useRound() {
   return useQuery({ queryFn: api.round, queryKey: ['tailcast', 'round'], refetchInterval: 60_000, staleTime: 30_000 })
 }
 
+export function useToday() {
+  return useQuery({ queryFn: api.today, queryKey: ['tailcast', 'today'], refetchInterval: 120_000, staleTime: 60_000 })
+}
+
+/** Safety facts for an on-chain token (only trending pools have them). */
+export function useTokenSafety(address?: string, pool?: string) {
+  return useQuery({
+    enabled: !!address,
+    queryFn: () => api.token(address as string, pool),
+    queryKey: ['tailcast', 'token', address],
+    staleTime: 30 * 60_000,
+  })
+}
+
 export function usePlayer(wallet?: string) {
   return useQuery({
     enabled: !!wallet,

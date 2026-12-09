@@ -31,6 +31,66 @@ export interface Round {
   attribution: string
 }
 
+export type DeckId = 'memes' | 'solana' | 'depin' | 'ai' | 'stocks' | 'trending'
+
+export interface Crowd {
+  calls: number
+  upPct: number
+  calibratedCalls: number
+  calibratedUpPct: number | null
+}
+
+/** One playable asset: a Coingecko coin, or a trending Solana pool (id "p:<pool>"). */
+export interface Asset extends RoundAsset {
+  deck: DeckId
+  crowd: Crowd | null
+  pool?: string
+  tokenAddress?: string
+  liquidityUsd?: number
+  poolCreatedAt?: string
+}
+
+export interface Deck {
+  id: DeckId
+  name: string
+  blurb: string
+  count: number
+  ids: string[]
+}
+
+export interface Today {
+  day: number
+  closesAt: number
+  resolutionHours: number
+  confidenceLevels: number[]
+  maxPicks: number
+  deckSizes: number[]
+  decks: Deck[]
+  assets: Asset[]
+  sponsor: string
+  cluster: string
+  attribution: string
+}
+
+export interface TokenSafety {
+  gtScore: number | null
+  verified: boolean
+  mintAuthority: string
+  freezeAuthority: string
+  honeypot: string | boolean
+  holders: number | null
+  top10Pct: number | null
+  developerPct: number | null
+  sparkline: number[]
+}
+
+export interface AssetLabel {
+  symbol: string
+  name: string
+  image?: string
+  deck?: DeckId
+}
+
 export interface Pick {
   id: string
   up: boolean
@@ -75,20 +135,25 @@ export interface PlayerStats {
   brier: number | null
   hitRate: number | null
   streak: number
+  scoredPicks?: number
+  meanPoints?: number | null
   calibration?: CalibrationBucket[]
 }
 
 export interface PlayerResponse {
   stats: PlayerStats
   rank: number | null
+  qualified?: boolean
   players: number
   playedToday: boolean
   history: Forecast[]
+  labels?: Record<string, AssetLabel>
   attribution: string
 }
 
 export interface LeaderboardRow extends PlayerStats {
   rank: number
+  qualified?: boolean
 }
 
 export interface LeaderboardResponse {
@@ -109,6 +174,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   round: () => request<Round>('/api/round'),
+  today: () => request<Today>('/api/today'),
+  token: (address: string, pool?: string) => request<TokenSafety>(`/api/token?address=${address}${pool ? `&pool=${pool}` : ''}`),
   player: (wallet: string) => request<PlayerResponse>(`/api/player?wallet=${wallet}`),
   leaderboard: () => request<LeaderboardResponse>('/api/leaderboard'),
   prepare: (wallet: string, picks: Pick[]) =>

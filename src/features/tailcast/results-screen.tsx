@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Enter, useCountUp } from './ui/motion'
 import { ASSET_SYMBOL } from './ui/symbols'
-import { explorerTx, type Forecast } from './data-access/api'
+import { explorerTx, type AssetLabel, type Forecast } from './data-access/api'
 import { usePlayer } from './data-access/use-tailcast'
 import { Attribution, Body, Card, H1, Label, Screen, useNow } from './ui/primitives'
 import { C, formatCountdown, formatPct , FONT } from './ui/theme'
@@ -30,7 +30,7 @@ export function ResultsScreen() {
         ) : null}
         {history.map((f, i) => (
           <Enter delay={i < 6 ? i * 80 : 0} key={f.signature}>
-            <ForecastResult forecast={f} now={now} />
+            <ForecastResult forecast={f} labels={player.data?.labels ?? {}} now={now} />
           </Enter>
         ))}
         <Attribution />
@@ -49,7 +49,7 @@ function CountedPoints({ value }: { value: number }) {
   )
 }
 
-function ForecastResult({ forecast: f, now }: { forecast: Forecast; now: number }) {
+function ForecastResult({ forecast: f, now, labels }: { forecast: Forecast; now: number; labels: Record<string, AssetLabel> }) {
   const date = `${String(f.day).slice(6)}/${String(f.day).slice(4, 6)}`
   return (
     <Card style={{ gap: 12 }}>
@@ -70,7 +70,7 @@ function ForecastResult({ forecast: f, now }: { forecast: Forecast; now: number 
         const color = p.status !== 'resolved' ? C.muted : p.correct ? C.up : C.down
         return (
           <View key={p.id} style={styles.row}>
-            <Text style={{ color: C.text, fontWeight: '700', width: 82 }}>{ASSET_SYMBOL[p.id] ?? p.id}</Text>
+            <Text numberOfLines={1} style={{ color: C.text, fontWeight: '700', width: 82 }}>{labels[p.id]?.symbol ?? ASSET_SYMBOL[p.id] ?? (p.id.startsWith('p:') ? `${p.id.slice(2, 6)}…` : p.id)}</Text>
             <Text style={{ color: p.up ? C.up : C.down, fontWeight: '700', width: 70 }}>
               {p.up ? '↑' : '↓'} {p.confidence}%
             </Text>
