@@ -1,38 +1,38 @@
-// "Market weather": Tailcast forecasts markets the way a weather app forecasts the sky.
-// Twilight indigo base, a sky glow at the top of each screen, frosted cards, big rounded numerals.
+// Pure black, monochrome type, colour only from light.
+// Higher calls glow turquoise, lower calls glow violet; everything else is white on black.
 export const C = {
-  bg: '#0E1430', // twilight indigo
-  bgDeep: '#0A0F26',
-  card: 'rgba(255,255,255,0.06)', // frosted glass on the indigo
-  cardHigh: 'rgba(255,255,255,0.10)',
-  cardSolid: '#18203F',
-  line: 'rgba(255,255,255,0.10)',
-  text: '#EEF1FF',
-  muted: '#9AA3C7',
-  faint: '#6A739A',
-  up: '#7CE0C3', // mint: clearing skies
-  down: '#FF8A8A', // soft coral: storm
-  accent: '#C9B8FF', // lavender: your confidence
-  gold: '#FFD38A', // streaks
+  bg: '#000000',
+  sheet: '#0E0E10',
+  card: '#111113',
+  cardHigh: '#1C1C1F',
+  cardSolid: '#141416',
+  line: 'rgba(255,255,255,0.08)',
+  text: '#FFFFFF',
+  muted: '#8E8E93',
+  faint: '#4A4A4F',
+  up: '#3FE0C5', // turquoise light: higher
+  down: '#8B7CFF', // violet light: lower
+  blue: '#2E6BFF',
+  accent: '#FFFFFF',
+  gold: '#FFFFFF',
   seeker: '#8FE8F0',
-  glowA: '#3B4BD8',
-  glowB: '#7A5CFF',
-  onLight: '#0E1430',
+  onLight: '#000000',
 }
 
 export const FONT = {
-  display: 'BricolageGrotesque_700Bold',
-  displayHeavy: 'BricolageGrotesque_800ExtraBold',
-  medium: 'BricolageGrotesque_500Medium',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  display: 'Inter_600SemiBold',
+  displayHeavy: 'Inter_700Bold',
 }
 
 export const KIND_LABEL: Record<string, { label: string; color: string }> = {
-  memecoin: { color: '#FFB38A', label: 'Memecoin' },
-  defi: { color: C.accent, label: 'Solana DeFi' },
-  infra: { color: C.accent, label: 'Solana infra' },
-  depin: { color: '#8FC8FF', label: 'DePIN' },
-  stock: { color: '#A9C4FF', label: 'Tokenized stock' },
-  gold: { color: C.gold, label: 'Tokenized gold' },
+  memecoin: { color: C.muted, label: 'Memecoin' },
+  defi: { color: C.muted, label: 'Solana DeFi' },
+  infra: { color: C.muted, label: 'Solana infra' },
+  depin: { color: C.muted, label: 'DePIN' },
+  stock: { color: C.muted, label: 'Tokenized stock' },
+  gold: { color: C.muted, label: 'Tokenized gold' },
   seeker: { color: C.seeker, label: 'Seeker token' },
   token: { color: C.muted, label: 'Token' },
 }
@@ -44,12 +44,27 @@ export const CONFIDENCE_LABEL: Record<number, string> = {
   90: 'Sure',
 }
 
+/** Splits a price into [dim lead, bright main, dim tail], like $1,850 + .00 or $0.00000 + 189. */
+export function splitPrice(p?: number | null): [string, string, string] {
+  if (p == null || !Number.isFinite(p)) return ['', '–', '']
+  if (p >= 1) {
+    const [i, d] = p.toFixed(2).split('.')
+    return ['', `$${Number(i).toLocaleString('en-US')}`, `.${d}`]
+  }
+  if (p >= 0.01) {
+    const s = p.toFixed(5)
+    return ['', `$${s.slice(0, 4)}`, s.slice(4)]
+  }
+  const digits = -Math.floor(Math.log10(p)) + 2 // keep 3 significant digits
+  const m = /^(0\.0*)(\d+)$/.exec(p.toFixed(digits))
+  return m ? [`$${m[1]}`, m[2], ''] : ['', `$${p.toPrecision(3)}`, '']
+}
+
 export function formatPrice(p?: number | null) {
   if (p == null || !Number.isFinite(p)) return '–'
   if (p >= 1000) return `$${p.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
   if (p >= 1) return `$${p.toFixed(2)}`
   if (p >= 0.01) return `$${p.toFixed(4)}`
-  // long-tail prices: keep 3 significant digits
   return `$${p.toPrecision(3)}`
 }
 

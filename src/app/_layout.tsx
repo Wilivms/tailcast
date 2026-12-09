@@ -4,12 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { Tabs } from 'expo-router/js-tabs'
-import {
-  BricolageGrotesque_500Medium,
-  BricolageGrotesque_700Bold,
-  BricolageGrotesque_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/bricolage-grotesque'
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
 import { Uniwind } from 'uniwind'
@@ -21,7 +16,7 @@ Uniwind.setTheme('dark')
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
 export default function Layout() {
-  const [loaded, error] = useFonts({ BricolageGrotesque_500Medium, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold })
+  const [loaded, error] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   useEffect(() => {
     if (loaded || error) void SplashScreen.hideAsync().catch(() => undefined)
   }, [loaded, error])
@@ -60,10 +55,11 @@ function AppTabs() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: C.bg },
-        tabBarActiveTintColor: C.accent,
+        tabBarActiveTintColor: C.text,
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: C.faint,
-        tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.line },
+        tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.bg, elevation: 0 },
+        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11 },
       }}
     >
       <Tabs.Screen name="index" options={{ tabBarIcon: icon('flash', 'flash-outline'), title: 'Play' }} />

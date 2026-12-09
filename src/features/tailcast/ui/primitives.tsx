@@ -1,24 +1,42 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
-import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg'
+import { Animated, Image, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native'
+import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 
-import { LinearGradient as Glow } from 'expo-linear-gradient'
+import { C, FONT, KIND_LABEL, splitPrice } from './theme'
 
-import { C, FONT, KIND_LABEL } from './theme'
+type Opacity = Animated.Value | Animated.AnimatedInterpolation<number> | number
 
 export function Screen({ children }: { children: ReactNode }) {
+  return <View style={s.screen}>{children}</View>
+}
+
+/**
+ * Light pooling up from the bottom edge.
+ * `up` and `down` (0..1) brighten the turquoise or violet layer while the player drags.
+ */
+export function EdgeGlow({ up = 0, down = 0, base = 1, height = 560 }: { up?: Opacity; down?: Opacity; base?: number; height?: number }) {
+  // cx/rx are fractions of the width; the light source sits just below the bottom edge.
+  const layer = (id: string, color: string, cx: number, rx: number, opacity: Opacity) => (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+      <Svg height="100%" preserveAspectRatio="none" viewBox="0 0 100 100" width="100%">
+        <Defs>
+          <RadialGradient cx={cx * 100} cy={108} gradientUnits="userSpaceOnUse" id={id} rx={rx * 100} ry={95}>
+            <Stop offset="0" stopColor={color} stopOpacity={0.95} />
+            <Stop offset="0.45" stopColor={color} stopOpacity={0.3} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect fill={`url(#${id})`} height={100} width={100} x={0} y={0} />
+      </Svg>
+    </Animated.View>
+  )
   return (
-    <View style={s.screen}>
-      {/* sky glow behind the header, like dawn over the twilight */}
-      <Glow
-        colors={['rgba(122,92,255,0.42)', 'rgba(59,75,216,0.18)', C.bg]}
-        locations={[0, 0.45, 1]}
-        end={{ x: 0.7, y: 1 }}
-        pointerEvents="none"
-        start={{ x: 0.1, y: 0 }}
-        style={s.glow}
-      />
-      {children}
+    <View pointerEvents="none" style={[s.glow, { height }]}>
+      {layer('gBlue', C.blue, 0.15, 0.6, base * 0.8)}
+      {layer('gViolet', C.down, 0.88, 0.5, base * 0.55)}
+      {layer('gTeal', C.up, 0.5, 0.38, base * 0.35)}
+      {layer('gUp', C.up, 0.5, 0.85, up)}
+      {layer('gDown', C.down, 0.5, 0.85, down)}
     </View>
   )
 }
@@ -45,10 +63,22 @@ export function Attribution() {
 
 export function KindChip({ kind }: { kind: string }) {
   const k = KIND_LABEL[kind] ?? KIND_LABEL.token
+  return <Text style={[s.kind, { color: k.color }]}>{k.label}</Text>
+}
+
+/** Big price with dimmed leading zeros or decimals, like $1,850.00. */
+export function Price({ value, size = 56, align = 'center' }: { value?: number; size?: number; align?: 'center' | 'left' }) {
+  const [lead, main, tail] = splitPrice(value)
   return (
-    <View style={[s.chip, { borderColor: k.color }]}>
-      <Text style={[s.chipText, { color: k.color }]}>{k.label}</Text>
-    </View>
+    <Text
+      adjustsFontSizeToFit
+      numberOfLines={1}
+      style={{ color: C.text, fontFamily: FONT.display, fontSize: size, letterSpacing: -size * 0.045, lineHeight: size * 1.12, textAlign: align }}
+    >
+      <Text style={{ color: C.faint }}>{lead}</Text>
+      {main}
+      <Text style={{ color: C.faint }}>{tail}</Text>
+    </Text>
   )
 }
 
@@ -57,15 +87,12 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
-  color,
 }: {
   label: string
   onPress: () => void
   variant?: 'primary' | 'ghost'
   disabled?: boolean
-  color?: string
 }) {
-  const bg = variant === 'primary' ? (color ?? C.text) : 'transparent'
   return (
     <Pressable
       accessibilityRole="button"
@@ -73,7 +100,8 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        { backgroundColor: bg, borderColor: variant === 'ghost' ? C.line : bg, opacity: disabled ? 0.4 : pressed ? 0.8 : 1 },
+        variant === 'primary' ? s.buttonPrimary : s.buttonGhost,
+        { opacity: disabled ? 0.4 : pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}
     >
       <Text style={[s.buttonText, { color: variant === 'primary' ? C.onLight : C.text }]}>{label}</Text>
@@ -90,43 +118,38 @@ export function Stat({ label, value, color = C.text }: { label: string; value: s
   )
 }
 
-export function AssetLogo({ image, symbol, size = 44 }: { image?: string; symbol: string; size?: number }) {
+export function AssetLogo({ image, symbol, size = 44, dim }: { image?: string; symbol: string; size?: number; dim?: boolean }) {
   const [failed, setFailed] = useState(false)
+  const style = { borderRadius: size / 2, height: size, opacity: dim ? 0.35 : 1, width: size }
   if (image && !failed) {
-    return (
-      <Image
-        onError={() => setFailed(true)}
-        source={{ uri: image }}
-        style={{ backgroundColor: C.cardSolid, borderRadius: size / 2, height: size, width: size }}
-      />
-    )
+    return <Image onError={() => setFailed(true)} source={{ uri: image }} style={[style, { backgroundColor: C.cardHigh }]} />
   }
   return (
-    <View style={[s.logoFallback, { borderRadius: size / 2, height: size, width: size }]}>
-      <Text style={{ color: C.text, fontWeight: '700' }}>{symbol.slice(0, 2)}</Text>
+    <View style={[s.logoFallback, style]}>
+      <Text style={{ color: C.text, fontFamily: FONT.display, fontSize: size * 0.32 }}>{symbol.slice(0, 2)}</Text>
     </View>
   )
 }
 
-export function Sparkline({ data, width, height, color }: { data: number[]; width: number; height: number; color: string }) {
+export function Sparkline({ data, width, height, color = C.text }: { data: number[]; width: number; height: number; color?: string }) {
   if (!data || data.length < 2) return <View style={{ height, width }} />
   const min = Math.min(...data)
   const max = Math.max(...data)
   const span = max - min || 1
   const step = width / (data.length - 1)
-  const pts = data.map((v, i) => [i * step, height - 4 - ((v - min) / span) * (height - 8)])
+  const pts = data.map((v, i) => [i * step, height - 6 - ((v - min) / span) * (height - 12)])
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
   const area = `${line} L${width},${height} L0,${height} Z`
   return (
     <Svg height={height} width={width}>
       <Defs>
-        <LinearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
-          <Stop offset="0" stopColor={color} stopOpacity={0.28} />
+        <LinearGradient id="spark" x1="0" x2="0" y1="0" y2="1">
+          <Stop offset="0" stopColor={color} stopOpacity={0.14} />
           <Stop offset="1" stopColor={color} stopOpacity={0} />
         </LinearGradient>
       </Defs>
-      <Path d={area} fill="url(#fill)" />
-      <Path d={line} fill="none" stroke={color} strokeLinejoin="round" strokeWidth={2} />
+      <Path d={area} fill="url(#spark)" />
+      <Path d={line} fill="none" stroke={color} strokeLinejoin="round" strokeOpacity={0.85} strokeWidth={1.5} />
     </Svg>
   )
 }
@@ -141,25 +164,7 @@ export function useNow(everyMs = 30_000) {
   return now
 }
 
-const s = StyleSheet.create({
-  attribution: { color: C.faint, fontSize: 11, marginTop: 8, textAlign: 'center' },
-  body: { fontSize: 15, lineHeight: 22 },
-  button: { alignItems: 'center', borderRadius: 999, borderWidth: 1, paddingHorizontal: 22, paddingVertical: 16 },
-  buttonText: { fontFamily: FONT.display, fontSize: 16, letterSpacing: 0.1 },
-  card: { backgroundColor: C.card, borderColor: C.line, borderRadius: 28, borderWidth: 1, padding: 20 },
-  chip: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
-  chipText: { fontFamily: FONT.medium, fontSize: 12 },
-  glow: { height: 520, left: 0, position: 'absolute', right: 0, top: 0 },
-  h1: { color: C.text, fontFamily: FONT.display, fontSize: 30, letterSpacing: -0.8, lineHeight: 34 },
-  label: { fontFamily: FONT.medium, fontSize: 14 },
-  logoFallback: { alignItems: 'center', backgroundColor: C.cardSolid, justifyContent: 'center' },
-  screen: { backgroundColor: C.bg, flex: 1 },
-  stat: { alignItems: 'flex-start', flex: 1, gap: 2 },
-  statLabel: { color: C.muted, fontSize: 13 },
-  statValue: { fontFamily: FONT.display, fontSize: 26, letterSpacing: -0.5 },
-})
-
-/** Connect button in Tailcast colors, with the template's cancel handling. */
+/** Connect button with the template's cancel handling. */
 export function ConnectButton({ connect, label = 'Connect wallet' }: { connect: () => Promise<unknown>; label?: string }) {
   const [error, setError] = useState<string | null>(null)
   async function run() {
@@ -172,9 +177,28 @@ export function ConnectButton({ connect, label = 'Connect wallet' }: { connect: 
     }
   }
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 10 }}>
       <Button label={label} onPress={() => void run()} />
-      {error ? <Text style={{ color: C.down, fontSize: 13, textAlign: 'center' }}>{error}</Text> : null}
+      {error ? <Text style={{ color: C.muted, fontFamily: FONT.regular, fontSize: 13, textAlign: 'center' }}>{error}</Text> : null}
     </View>
   )
 }
+
+const s = StyleSheet.create({
+  attribution: { color: C.faint, fontFamily: FONT.regular, fontSize: 11, marginTop: 4, textAlign: 'center' },
+  body: { fontFamily: FONT.regular, fontSize: 15, lineHeight: 22 },
+  button: { alignItems: 'center', borderRadius: 999, paddingHorizontal: 24, paddingVertical: 17 },
+  buttonGhost: { backgroundColor: C.cardHigh },
+  buttonPrimary: { backgroundColor: C.text },
+  buttonText: { fontFamily: FONT.display, fontSize: 16 },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 20 },
+  glow: { bottom: 0, left: 0, position: 'absolute', right: 0 },
+  h1: { color: C.text, fontFamily: FONT.display, fontSize: 30, letterSpacing: -1, lineHeight: 35 },
+  kind: { fontFamily: FONT.medium, fontSize: 13 },
+  label: { fontFamily: FONT.medium, fontSize: 13 },
+  logoFallback: { alignItems: 'center', backgroundColor: C.cardHigh, justifyContent: 'center' },
+  screen: { backgroundColor: C.bg, flex: 1 },
+  stat: { alignItems: 'flex-start', flex: 1, gap: 2 },
+  statLabel: { color: C.muted, fontFamily: FONT.regular, fontSize: 13 },
+  statValue: { fontFamily: FONT.display, fontSize: 26, letterSpacing: -0.8 },
+})
