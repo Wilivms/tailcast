@@ -111,7 +111,8 @@ export function CoinRing({
         },
         onPanResponderTerminate: () => spinTo(Math.round(rotRef.current / step) * step),
         onStartShouldSetPanResponder: () => true,
-        onPanResponderTerminationRequest: () => false,
+        // A vertical drag goes back to the page scroll; a horizontal one keeps spinning the ring.
+        onPanResponderTerminationRequest: (_, g) => Math.abs(g.dy) > Math.abs(g.dx) + 4,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [R, step, n, reduce],

@@ -29,12 +29,12 @@ export function Setup({ today, onStart }: { today: Today; onStart: (assets: Asse
   const start = (ids: string[]) => onStart(ids.map((id) => byId[id]).filter(Boolean))
 
   return (
-    <View style={{ flex: 1, gap: 16 }}>
+    <View style={{ gap: 16 }}>
       <Enter>
         <Text style={styles.title}>{mode === 'deck' ? 'Pick a deck' : 'Pick your own'}</Text>
         <Text style={styles.sub}>
           {mode === 'deck'
-            ? 'Choose a theme and how many calls you want. We deal the cards.'
+            ? 'Tap a deck, then choose 3, 5 or 10 calls. We deal the cards.'
             : `Spin the ring and tap up to ${today.maxPicks} assets.`}
         </Text>
       </Enter>
@@ -85,66 +85,61 @@ function DeckMode({
   onStart: (ids: string[]) => void
 }) {
   const [deckId, setDeckId] = useState<DeckId | null>(null)
-  const [size, setSize] = useState(5)
-  const deck = decks.find((d) => d.id === deckId)
   const usable = decks.filter((d) => d.count >= Math.min(...sizes))
   return (
-    <View style={{ flex: 1, gap: 14 }}>
-      <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 6 }} showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
-        {usable.map((d, i) => {
-          const on = d.id === deckId
-          return (
-            <Enter delay={60 + i * 60} distance={12} key={d.id}>
+    <View style={{ gap: 10 }}>
+      {usable.map((d, i) => {
+        const on = d.id === deckId
+        return (
+          <Enter delay={60 + i * 60} distance={12} key={d.id}>
+            <View style={[styles.deck, on && styles.deckOn]}>
               <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
+                accessibilityHint="Opens the choice of 3, 5 or 10 calls"
+                accessibilityRole="button"
+                accessibilityState={{ expanded: on }}
                 onPress={() => {
                   tick()
-                  setDeckId(d.id)
+                  setDeckId(on ? null : d.id)
                 }}
-                style={({ pressed }) => [styles.deck, on && styles.deckOn, { transform: [{ scale: pressed ? 0.985 : 1 }] }]}
+                style={({ pressed }) => [styles.deckHead, { opacity: pressed ? 0.7 : 1 }]}
               >
-                <Fan ids={d.ids.slice(0, 3)} byId={byId} />
+                <Fan byId={byId} ids={d.ids.slice(0, 3)} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.deckName}>{d.name}</Text>
                   <Text numberOfLines={2} style={styles.deckBlurb}>
                     {d.blurb}
                   </Text>
                 </View>
-                <Text style={styles.deckCount}>{d.count}</Text>
+                <Ionicons color={on ? C.text : C.faint} name={on ? 'chevron-up' : 'chevron-down'} size={18} />
               </Pressable>
-            </Enter>
-          )
-        })}
-      </ScrollView>
-      <View style={{ gap: 12 }}>
-        <View style={styles.sizes}>
-          {sizes.map((n) => {
-            const disabled = !!deck && deck.count < n
-            return (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: size === n, disabled }}
-                disabled={disabled}
-                key={n}
-                onPress={() => {
-                  tick()
-                  setSize(n)
-                }}
-                style={[styles.size, size === n && styles.sizeOn, disabled && { opacity: 0.3 }]}
-              >
-                <Text style={[styles.sizeText, { color: size === n ? C.onLight : C.text }]}>{n}</Text>
-                <Text style={[styles.sizeLabel, { color: size === n ? C.onLight : C.muted }]}>calls</Text>
-              </Pressable>
-            )
-          })}
-        </View>
-        <Button
-          disabled={!deck}
-          label={deck ? `Deal ${Math.min(size, deck.count)} from ${deck.name}` : 'Choose a deck'}
-          onPress={() => deck && onStart(deal(deck.ids, Math.min(size, deck.count)))}
-        />
-      </View>
+              {on ? (
+                <Enter distance={6} style={{ gap: 10 }}>
+                  <Text style={styles.deckAsk}>How many calls? We deal them from the {d.count} in this deck.</Text>
+                  <View style={styles.sizes}>
+                    {sizes
+                      .filter((n) => n <= d.count)
+                      .map((n) => (
+                        <Pressable
+                          accessibilityLabel={`Deal ${n} calls from ${d.name}`}
+                          accessibilityRole="button"
+                          key={n}
+                          onPress={() => {
+                            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined)
+                            onStart(deal(d.ids, n))
+                          }}
+                          style={({ pressed }) => [styles.size, { opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] }]}
+                        >
+                          <Text style={styles.sizeText}>{n}</Text>
+                          <Text style={styles.sizeLabel}>calls</Text>
+                        </Pressable>
+                      ))}
+                  </View>
+                </Enter>
+              ) : null}
+            </View>
+          </Enter>
+        )
+      })}
     </View>
   )
 }
@@ -205,7 +200,7 @@ function ProMode({
   const isOn = f ? selected.has(f.id) : false
 
   return (
-    <View style={{ flex: 1, gap: 12 }}>
+    <View style={{ gap: 12 }}>
       <ScrollView contentContainerStyle={{ gap: 8 }} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}>
         {ordered.map((d) => {
           const on = d.id === deckId
@@ -242,8 +237,6 @@ function ProMode({
           </Text>
         </View>
       ) : null}
-
-      <View style={{ flex: 1 }} />
 
       <View style={styles.tray}>
         <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
@@ -288,9 +281,10 @@ const styles = StyleSheet.create({
   chipCount: { fontFamily: FONT.display, fontSize: 13 },
   chipOn: { backgroundColor: C.text },
   chipText: { fontFamily: FONT.medium, fontSize: 14 },
-  deck: { alignItems: 'center', backgroundColor: C.card, borderColor: 'transparent', borderRadius: 24, borderWidth: 1.5, flexDirection: 'row', gap: 14, padding: 14 },
+  deck: { backgroundColor: C.card, borderColor: 'transparent', borderRadius: 24, borderWidth: 1.5, gap: 12, padding: 14 },
+  deckAsk: { color: C.muted, fontFamily: FONT.regular, fontSize: 13 },
+  deckHead: { alignItems: 'center', flexDirection: 'row', gap: 14 },
   deckBlurb: { color: C.muted, fontFamily: FONT.regular, fontSize: 13, lineHeight: 18 },
-  deckCount: { color: C.faint, fontFamily: FONT.display, fontSize: 15 },
   deckName: { color: C.text, fontFamily: FONT.display, fontSize: 16 },
   deckOn: { borderColor: C.text },
   fanRing: { backgroundColor: C.bg, borderRadius: 19, padding: 2 },
@@ -300,10 +294,9 @@ const styles = StyleSheet.create({
   segmentItem: { alignItems: 'center', borderRadius: 999, flex: 1, paddingVertical: 10 },
   segmentOn: { backgroundColor: C.text },
   segmentText: { fontFamily: FONT.display, fontSize: 14 },
-  size: { alignItems: 'center', backgroundColor: C.card, borderRadius: 20, flex: 1, paddingVertical: 10 },
-  sizeLabel: { fontFamily: FONT.regular, fontSize: 12 },
-  sizeOn: { backgroundColor: C.text },
-  sizeText: { fontFamily: FONT.display, fontSize: 22, letterSpacing: -0.6 },
+  size: { alignItems: 'center', backgroundColor: C.text, borderRadius: 18, flex: 1, paddingVertical: 10 },
+  sizeLabel: { color: C.onLight, fontFamily: FONT.regular, fontSize: 12 },
+  sizeText: { color: C.onLight, fontFamily: FONT.display, fontSize: 22, letterSpacing: -0.6 },
   sizes: { flexDirection: 'row', gap: 10 },
   sub: { color: C.muted, fontFamily: FONT.regular, fontSize: 14, lineHeight: 20, marginTop: 4 },
   title: { color: C.text, fontFamily: FONT.display, fontSize: 28, letterSpacing: -1 },

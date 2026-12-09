@@ -28,6 +28,8 @@ export function PlayScreen() {
   useEffect(() => {
     if (address) void refreshWidget(address).catch(() => undefined)
   }, [address, played])
+  // The page scrolls while choosing assets; it stays still while the dial is in use, so drags reach the dial.
+  const [scrollable, setScrollable] = useState(false)
   const [drag] = useState(() => new Animated.Value(0))
   const [surge] = useState(() => new Animated.Value(0))
   const up = drag.interpolate({ extrapolate: 'clamp', inputRange: [-DIAL_MAX, 0], outputRange: [1, 0] })
@@ -38,14 +40,15 @@ export function PlayScreen() {
   else if (round.isLoading || player.isLoading) body = <ActivityIndicator color={C.text} style={{ marginTop: 160 }} />
   else if (round.error) body = <ErrorState message={(round.error as Error).message} retry={() => void round.refetch()} />
   else if (round.data && player.data?.playedToday) body = <LockedIn today={round.data} />
-  else if (round.data) body = <Game drag={drag} surge={surge} today={round.data} />
+  else if (round.data) body = <Game drag={drag} onScrollable={setScrollable} surge={surge} today={round.data} />
 
   return (
     <Screen>
       <EdgeGlow down={down} surge={surge} up={up} />
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, gap: 14, paddingBottom: 24, paddingHorizontal: 22, paddingTop: insets.top + 10 }}
-        scrollEnabled={false}
+        scrollEnabled={scrollable || !wallet.account || !!player.data?.playedToday}
+        showsVerticalScrollIndicator={false}
       >
         <Header streak={player.data?.stats.streak ?? 0} />
         <View style={{ flex: 1 }}>{body}</View>
@@ -135,12 +138,26 @@ function PickList({ picks, bySymbol, stagger = 0 }: { picks: Pick[]; bySymbol: R
   )
 }
 
-function Game({ today, drag, surge }: { today: Today; drag: Animated.Value; surge: Animated.Value }) {
+function Game({
+  today,
+  drag,
+  surge,
+  onScrollable,
+}: {
+  today: Today
+  drag: Animated.Value
+  surge: Animated.Value
+  onScrollable: (on: boolean) => void
+}) {
   'use no memo'
   const router = useRouter()
   const commit = useCommitForecast()
   const { width } = useWindowDimensions()
   const [hand, setHand] = useState<Asset[] | null>(null)
+  useEffect(() => {
+    onScrollable(!hand)
+    return () => onScrollable(false)
+  }, [hand, onScrollable])
   const [picks, setPicks] = useState<Pick[]>([])
   const now = useNow()
   const assets = hand ?? []
@@ -227,7 +244,7 @@ function Game({ today, drag, surge }: { today: Today; drag: Animated.Value; surg
           <View style={{ alignItems: 'center', flexDirection: 'row', gap: 10 }}>
             <AssetLogo image={asset.image} size={28} symbol={asset.symbol} />
             <Text style={styles.symbol}>{asset.symbol}</Text>
-            <KindChip kind={asset.id === 'seeker' ? 'seeker' : asset.kind} />
+            <KindChip kind={asset.id === 'seeker' ? 'seeker' : asset.deck === 'stocks' && /gold/.test(asset.id) ? 'gold' : asset.kind} />
           </View>
           <Price size={50} value={asset.price} />
           <Text style={styles.meta}>
