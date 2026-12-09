@@ -1,0 +1,20 @@
+// Mirrors server/lib/round.js, so history rows can show tickers without another request.
+export const ASSET_SYMBOL: Record<string, string> = {
+  'apple-xstock': 'AAPLx',
+  bonk: 'BONK',
+  dogwifcoin: 'WIF',
+  fartcoin: 'FARTCOIN',
+  helium: 'HNT',
+  'jito-governance-token': 'JTO',
+  'jupiter-exchange-solana': 'JUP',
+  'nvidia-xstock': 'NVDAx',
+  'official-trump': 'TRUMP',
+  popcat: 'POPCAT',
+  'pudgy-penguins': 'PENGU',
+  'pyth-network': 'PYTH',
+  raydium: 'RAY',
+  'render-token': 'RENDER',
+  seeker: 'SKR',
+  'tesla-xstock': 'TSLAx',
+  'tether-gold': 'XAUt',
+}
