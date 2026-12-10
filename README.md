@@ -7,7 +7,7 @@ Built for **Long Tail: Seeker Mobile Apps with Coingecko Data** (Superteam Earn 
 | | |
 |---|---|
 | APK | [Latest GitHub release](../../releases/latest) |
-| Demo video | _link in the release notes_ |
+| Demo video | https://youtu.be/fDXhJFUdyGM |
 | Server (Coingecko proxy, fee sponsor, leaderboard) | https://tailcast-dun.vercel.app/api/today |
 | Network | Solana **devnet** for forecasts; mainnet read-only for the `.skr` name and the Seeker Genesis Token |
 
