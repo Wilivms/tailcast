@@ -4,6 +4,30 @@
 
 Built for **Long Tail: Seeker Mobile Apps with Coingecko Data** (Superteam Earn × Coingecko API × Solana Mobile, 1–15 Dec 2026). Data by Coingecko API.
 
+## For judges: Tailcast in 2 minutes
+
+**Watch.** Demo video: https://youtu.be/fDXhJFUdyGM
+
+**Try it.** Install the Fake Wallet (`npx solana-mobile@latest device install fakewallet`) and the APK from the [latest GitHub release](../../releases/latest). Connect, tap a deck, choose 3 calls, lift or pull for each, then **Lift to sign**. No SOL needed: Tailcast pays the fee. Open the transaction on Solana Explorer (devnet), then add the Tailcast widget from the home screen.
+
+**Track checklist.**
+
+| Requirement | Where to find it |
+|---|---|
+| Native Android app built from the official Solana Mobile template (`expo-kit-wallet`) | [package.json](package.json), [How Solana Mobile is used](#how-solana-mobile-is-used) |
+| Mobile Wallet Adapter: `signTransactions` on a sponsored Memo transaction | [src/features/tailcast/data-access/commit-forecast.ts](src/features/tailcast/data-access/commit-forecast.ts) |
+| Coingecko API at the core, through a server proxy, no API key in the APK | [server/lib/coingecko.js](server/lib/coingecko.js), [server/lib/universe.js](server/lib/universe.js) |
+| Coingecko on-chain API: trending Solana pools and a token safety check | [server/lib/coingecko.js](server/lib/coingecko.js) |
+| SKR and Seeker: SKR in the Solana & Seeker deck, `.skr` name and Seeker Genesis Token on the profile | [server/lib/universe.js](server/lib/universe.js), [src/features/wallet/data-access/](src/features/wallet/data-access/) |
+| Mobile-native: gesture dial with haptics, notifications, home-screen widget | [src/features/tailcast/widget/](src/features/tailcast/widget/) |
+| Verifiable: forecasts are Memo transactions on Solana devnet; the leaderboard is rebuilt from the chain | [server/lib/chain.js](server/lib/chain.js), [server/lib/score.js](server/lib/score.js) |
+
+**What makes it different.**
+
+- **A daily habit for the long tail.** Play a themed deck, or hand-pick from a 3D ring of about 100 assets.
+- **A proper scoring rule.** Calls are scored with a Brier score, so stating your honest confidence wins. A wrong call at 90% costs 224 points.
+- **Auditable on chain, no database.** Every forecast is a Memo transaction; the leaderboard is rebuilt from the chain and Coingecko prices.
+
 | | |
 |---|---|
 | APK | [Latest GitHub release](../../releases/latest) |
