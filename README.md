@@ -6,7 +6,7 @@ Built for **Long Tail: Seeker Mobile Apps with Coingecko Data** (Superteam Earn 
 
 ## For judges: Tailcast in 2 minutes
 
-**Watch.** Demo video: https://youtu.be/fDXhJFUdyGM
+**Watch.** [Demo video](https://youtu.be/fDXhJFUdyGM), 2 min 54: the real wallet flow, then real results scored 25 hours later.
 
 **Try it.** Install the Fake Wallet (`npx solana-mobile@latest device install fakewallet`) and the APK from the [latest GitHub release](../../releases/latest). Connect, tap a deck, choose 3 calls, lift or pull for each, then **Lift to sign**. No SOL needed: Tailcast pays the fee. Open the transaction on Solana Explorer (devnet), then add the Tailcast widget from the home screen.
 
@@ -19,7 +19,7 @@ Built for **Long Tail: Seeker Mobile Apps with Coingecko Data** (Superteam Earn 
 | Coingecko API at the core, through a server proxy, no API key in the APK | [server/lib/coingecko.js](server/lib/coingecko.js), [server/lib/universe.js](server/lib/universe.js) |
 | Coingecko on-chain API: trending Solana pools and a token safety check | [server/lib/coingecko.js](server/lib/coingecko.js) |
 | SKR and Seeker: SKR in the Solana & Seeker deck, `.skr` name and Seeker Genesis Token on the profile | [server/lib/universe.js](server/lib/universe.js), [src/features/wallet/data-access/](src/features/wallet/data-access/) |
-| Mobile-native: gesture dial with haptics, notifications, home-screen widget | [src/features/tailcast/widget/](src/features/tailcast/widget/) |
+| Mobile-native: gesture dial with haptics, notifications, home-screen widget | [src/features/tailcast/ui/lift-dial.tsx](src/features/tailcast/ui/lift-dial.tsx), [src/features/tailcast/widget/](src/features/tailcast/widget/) |
 | Verifiable: forecasts are Memo transactions on Solana devnet; the leaderboard is rebuilt from the chain | [server/lib/chain.js](server/lib/chain.js), [server/lib/score.js](server/lib/score.js) |
 
 **What makes it different.**
